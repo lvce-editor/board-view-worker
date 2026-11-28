@@ -742,7 +742,68 @@ const renderCoverAuthorization = (state: BoardState): readonly Dom.Node[] => {
   ]
 }
 
-export const render = (state: BoardState, cardDialog?: Dom.Node): Dom.Node => {
+// The contained layout in board.css gives the cover and badge rows fixed
+// heights, and fits five labels on each 12px row (8px plus the 4px gap).
+const getCardHeight = (
+  card: Readonly<TrelloCard>,
+  titleHeight: number,
+): number => {
+  const coverHeight = card.coverImage ? 142 : 0
+  const labelCount = card.labels?.length ?? 0
+  const labelHeight = labelCount ? 4 + Math.ceil(labelCount / 5) * 12 : 0
+  const badgeHeight = card.commentCount || card.attachmentCount ? 28 : 0
+  return 2 + 24 + coverHeight + labelHeight + titleHeight + badgeHeight
+}
+
+const renderCard = (
+  card: Readonly<TrelloCard>,
+  titleHeight: number | undefined,
+  draggable: boolean,
+  dragging: boolean,
+): Dom.Node =>
+  Dom.node(
+    VirtualDomElements.Button,
+    {
+      buttonType: 'button',
+      className: mergeClassNames(
+        cardButtonClass,
+        dragging ? 'BoardCardDragging' : '',
+        titleHeight === undefined ? '' : 'BoardCardMeasured',
+      ),
+      draggable,
+      name: `board-card:${card.id}`,
+      onClick: 'handleClick',
+      onDragEnd: 'handleBoardDragEnd',
+      onDragStart: 'handleBoardDragStart',
+      onKeyDown: 'handleDialogKeyDown',
+      onPointerDown: 'handleCardPointerDown',
+      ...(titleHeight !== undefined && {
+        style: `--BoardCardHeight:${getCardHeight(card, titleHeight)}px`,
+      }),
+    },
+    [
+      ...(card.coverImage
+        ? [
+            Dom.node(VirtualDomElements.Img, {
+              alt: '',
+              className: 'BoardCardCover',
+              loading: 'lazy',
+              referrerPolicy: 'no-referrer',
+              src: card.coverImage.url,
+            }),
+          ]
+        : []),
+      ...renderCardLabels(card.labels),
+      Dom.div('BoardCardTitle', [Dom.textNode(card.name)]),
+      ...renderBadges(card),
+    ],
+  )
+
+export const render = (
+  state: BoardState,
+  cardDialog?: Dom.Node,
+  getTitleHeight?: (title: string) => number | undefined,
+): Dom.Node => {
   const {
     board,
     boardId,
@@ -756,39 +817,13 @@ export const render = (state: BoardState, cardDialog?: Dom.Node): Dom.Node => {
   const cardsByList = new Map<string, Dom.Node[]>()
   for (const card of cards) {
     const cards = cardsByList.get(card.idList) || []
+    const titleHeight = getTitleHeight?.(card.name)
     cards.push(
-      Dom.node(
-        VirtualDomElements.Button,
-        {
-          buttonType: 'button',
-          className: mergeClassNames(
-            cardButtonClass,
-            draggedCardId === card.id ? 'BoardCardDragging' : '',
-          ),
-          draggable: !editingCardId && !loading,
-          name: `board-card:${card.id}`,
-          onClick: 'handleClick',
-          onDragEnd: 'handleBoardDragEnd',
-          onDragStart: 'handleBoardDragStart',
-          onKeyDown: 'handleDialogKeyDown',
-          onPointerDown: 'handleCardPointerDown',
-        },
-        [
-          ...(card.coverImage
-            ? [
-                Dom.node(VirtualDomElements.Img, {
-                  alt: '',
-                  className: 'BoardCardCover',
-                  loading: 'lazy',
-                  referrerPolicy: 'no-referrer',
-                  src: card.coverImage.url,
-                }),
-              ]
-            : []),
-          ...renderCardLabels(card.labels),
-          Dom.div('BoardCardTitle', [Dom.textNode(card.name)]),
-          ...renderBadges(card),
-        ],
+      renderCard(
+        card,
+        titleHeight,
+        !editingCardId && !loading,
+        draggedCardId === card.id,
       ),
     )
     cardsByList.set(card.idList, cards)
