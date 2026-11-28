@@ -45,6 +45,22 @@ export const testBoardRoutes = async (
       )
       await page.reload()
       await page.locator('.BoardProviderGrid').waitFor()
+      await page
+        .locator('.BoardProviderGrid')
+        .getByRole('button')
+        .first()
+        .focus()
+      await page.keyboard.press('F1')
+      const palette = page.locator('.QuickPick')
+      const search = palette.getByRole('combobox')
+      await search.fill('>Main: Close Editor')
+      await palette.getByText('No Results', { exact: true }).waitFor()
+      await search.fill('>View: Open IDE Layout')
+      await palette
+        .getByRole('option', { name: 'View: Open IDE Layout' })
+        .waitFor()
+      await page.keyboard.press('Escape')
+      await palette.waitFor({ state: 'hidden' })
       assert.deepEqual(errors, [], `${route} route should load without errors`)
     } finally {
       await context.close()
