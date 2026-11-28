@@ -845,8 +845,14 @@ export const createTrelloClient = (
       request,
     )
 
+    const { backgroundImage, ...background } = normalizeBoardBackground(data)
+    const photo = backgroundImage
+      ? await loadBackgroundImage(backgroundImage, signal, request)
+      : undefined
+
     return {
-      ...normalizeBoardBackground(data),
+      ...background,
+      ...(photo && { backgroundImage: photo }),
       cards: cards
         .filter((card): card is TrelloCard => Boolean(card))
         .toSorted((a, b) => a.pos - b.pos),

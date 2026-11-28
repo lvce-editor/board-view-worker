@@ -12,7 +12,12 @@ export const loadBackgroundImage = async (
       signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
     })
     const mime = response.headers.get('content-type')?.split(';', 1)[0]
-    if (!response.ok || !mime || !imageContentTypePattern.test(mime))
+    if (
+      !response.ok ||
+      !mime ||
+      (mime !== 'application/octet-stream' &&
+        !imageContentTypePattern.test(mime))
+    )
       return undefined
     const reader = response.body?.getReader()
     if (!reader) return undefined
@@ -38,6 +43,12 @@ export const loadBackgroundImage = async (
     for (const chunk of chunks) {
       bytes.set(chunk, offset)
       offset += chunk.length
+    }
+    // Trello's background bucket also serves extensionless JPEGs as binary.
+    if (mime === 'application/octet-stream') {
+      if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff)
+        return undefined
+      return `data:image/jpeg;base64,${bytes.toBase64()}`
     }
     return `data:${mime};base64,${bytes.toBase64()}`
   } catch {
