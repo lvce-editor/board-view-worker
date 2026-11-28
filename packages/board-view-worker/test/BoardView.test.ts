@@ -278,7 +278,8 @@ test('shows setup, renders empty lists and saves only board IDs', async () => {
   expect(dom).toContain('BoardCardLabel-red')
   expect(dom).toContain('In progress')
   expect(dom).toContain('Urgent')
-  expect(dom).toContain('No cards')
+  expect(dom).not.toContain('No cards')
+  expect(dom).toContain('Add a card to Empty')
   expect(dom).toContain('list-actions:todo')
   expect(dom).toContain('list-actions:empty')
   expect(dom).toContain('List actions for Todo')
@@ -883,8 +884,9 @@ test('failed moves restore the original list and show recoverable feedback', asy
   view.handleBoardDrop('board-list:empty')
   await flush()
 
-  expect(JSON.stringify(await view.render())).toContain('TRELLO_MOVE_FAILED')
-  expect(JSON.stringify(await view.render())).toContain('No cards')
+  const dom = JSON.stringify(await view.render())
+  expect(dom).toContain('TRELLO_MOVE_FAILED')
+  expect(dom).toContain('Add a card to Empty')
   expect(host.session.get('5k8NLHLh')?.board.cards[0]?.idList).toBe('todo')
 })
 

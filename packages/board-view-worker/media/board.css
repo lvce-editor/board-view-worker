@@ -974,9 +974,6 @@
 .BoardCardDragging {
   opacity: 0.55;
 }
-.BoardEmptyList {
-  padding: 4px;
-}
 .BoardEmpty,
 .BoardStatus {
   padding: 16px 24px;

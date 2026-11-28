@@ -551,7 +551,6 @@ const renderColumns = (
   cardsByList: Readonly<ReadonlyMap<string, readonly Readonly<Dom.Node>[]>>,
   dropTargetId?: string,
 ): Dom.Node => {
-  const { cardDraft } = state
   return Dom.node(
     VirtualDomElements.Div,
     { ariaLabel: board.name, className: 'BoardColumns', tabIndex: 0 },
@@ -575,13 +574,7 @@ const renderColumns = (
             ),
             renderListActions(state, list.id, list.name),
           ]),
-          Dom.div(
-            'BoardCards',
-            cardsByList.get(list.id) ||
-              (cardDraft?.listId === list.id
-                ? []
-                : [Dom.div('BoardEmptyList', [Dom.textNode('No cards')])]),
-          ),
+          Dom.div('BoardCards', cardsByList.get(list.id) ?? []),
           renderComposer(state, list.id, list.name),
         ],
       ),

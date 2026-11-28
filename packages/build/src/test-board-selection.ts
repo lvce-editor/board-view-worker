@@ -795,20 +795,19 @@ export const testBoardSelection = async (
         (await columns.nth(1).boundingBox())!.height < longColumnBox.height,
       'Empty and short columns remain content-sized',
     )
-    const emptyListNotice = emptyColumn.getByText('No cards', { exact: true })
     const emptyListAdd = emptyColumn.getByRole('button', {
       name: 'Add a card to Doing',
     })
     const emptyListTitle = emptyColumn.getByRole('textbox', {
       name: 'Card title',
     })
+    await emptyListAdd.waitFor({ state: 'visible' })
+    assert.equal(await emptyColumn.locator('.BoardCards').textContent(), '')
     const emptyListFooter = await emptyListAdd.boundingBox()
-    await emptyListNotice.waitFor()
     await doingListActions.click()
     await doingActions.getByRole('button', { name: 'Add card' }).click()
     await doingActions.waitFor({ state: 'hidden' })
     await emptyListTitle.and(page.locator(':focus')).waitFor()
-    await emptyListNotice.waitFor({ state: 'detached' })
     assert.equal(
       await emptyListTitle.getAttribute('placeholder'),
       'Enter a card title',
@@ -829,7 +828,8 @@ export const testBoardSelection = async (
     await emptyColumn
       .getByRole('button', { name: 'Cancel', exact: true })
       .click()
-    await emptyListNotice.waitFor()
+    await emptyListAdd.waitFor({ state: 'visible' })
+    assert.equal(await emptyColumn.locator('.BoardCards').textContent(), '')
     console.log('List actions: click, keyboard dismissal and Add card: pass')
     assert.ok(boardLoads.includes('/api/integrations/trello/boards/22222222'))
     const boardPhoto = await page
@@ -1419,7 +1419,7 @@ export const testBoardSelection = async (
     const draggedCard = page.locator(
       'button[name="board-card:aaaaaaaaaaaaaaaaaaaaaaaa"]',
     )
-    const emptyList = page.locator('.BoardCards').nth(1)
+    const emptyList = emptyColumn
     const dragCardToList = async (): Promise<void> => {
       const cardBox = await draggedCard.boundingBox()
       const listBox = await emptyList.boundingBox()
