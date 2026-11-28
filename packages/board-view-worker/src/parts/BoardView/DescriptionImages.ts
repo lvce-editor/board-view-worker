@@ -1,4 +1,5 @@
 import {
+  text,
   VirtualDomElements,
   type VirtualDomNode,
 } from '@lvce-editor/virtual-dom-worker'
@@ -72,7 +73,7 @@ export const loadImage = async (
   getToken: () => Promise<string>,
   signal: Readonly<AbortSignal>,
   request: typeof fetch,
-  downloadAttachment?: AttachmentDownload,
+  downloadAttachment: AttachmentDownload,
 ): Promise<PreparedImage | undefined> => {
   try {
     const downloadUrl = trelloImageUrl(src)
@@ -82,30 +83,18 @@ export const loadImage = async (
       ? await cacheRequestUrl(downloadUrl || src, token)
       : undefined
     const cached = await readCardCache(cache, key)
-    let response = cached
-    if (!response) {
-      try {
-        response = await request(downloadUrl || src, {
-          credentials: 'omit',
-          ...(token && { headers: { Authorization: `Bearer ${token}` } }),
-          referrerPolicy: 'no-referrer',
-          signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
-        })
-      } catch {
-        // Trello's protected downloads can reject the browser's CORS request.
-      }
-      if (!response?.ok && downloadUrl && downloadAttachment) {
-        signal.throwIfAborted()
-        response = await downloadAttachment(downloadUrl, signal)
-      }
-    }
-    const mime = response?.headers.get('content-type')?.split(';', 1)[0]
-    if (
-      !response?.ok ||
-      !response.body ||
-      !mime ||
-      !imageMimePattern.test(mime)
-    )
+    signal.throwIfAborted()
+    const response =
+      cached ??
+      (downloadUrl
+        ? await downloadAttachment(downloadUrl, signal)
+        : await request(src, {
+            credentials: 'omit',
+            referrerPolicy: 'no-referrer',
+            signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+          }))
+    const mime = response.headers.get('content-type')?.split(';', 1)[0]
+    if (!response.ok || !response.body || !mime || !imageMimePattern.test(mime))
       return undefined
     const blob = await readImage(response.body, mime)
     if (!blob) return undefined
@@ -153,10 +142,18 @@ export const loadDescriptionImages = async (
         image = loadImage(src, getToken, signal, request, downloadAttachment)
         images.set(src, image)
       }
+      const prepared = await image
+      if (!prepared && trelloImageUrl(src)) {
+        return text(
+          typeof node.alt === 'string' && node.alt
+            ? node.alt
+            : 'Image unavailable',
+        )
+      }
       return {
         ...node,
         style: 'width:100%;height:min(240px,45vh)',
-        ...(await image),
+        ...prepared,
       }
     }),
   )

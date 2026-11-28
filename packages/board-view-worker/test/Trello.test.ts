@@ -750,7 +750,6 @@ test('keeps the attachment link if its authenticated preview cannot be loaded', 
       desc: '',
     }),
     new Response(null, { status: 404 }),
-    new Response(null, { status: 404 }),
   ])
   const details = await createTrelloClient(configuration, request).loadCard(
     cardId,
@@ -759,18 +758,12 @@ test('keeps the attachment link if its authenticated preview cannot be loaded', 
   expect(details.attachments).toEqual([
     { name: 'diagram.png', previewUrl, url },
   ])
-  expect(request).toHaveBeenCalledTimes(4)
-  expect(request.mock.calls[2]).toEqual([
-    previewUrl,
-    expect.objectContaining({
-      headers: { Authorization: 'Bearer trello-token' },
-    }),
-  ])
-  const fallback = new URL(request.mock.calls[3]?.[0] as string)
+  expect(request).toHaveBeenCalledTimes(3)
+  const fallback = new URL(request.mock.calls[2]?.[0] as string)
   expect(fallback.origin).toBe('https://backend.test')
   expect(fallback.pathname).toBe('/api/integrations/trello/attachment-image')
   expect(fallback.searchParams.get('path')).toBe(previewPath)
-  expect(request.mock.calls[3]?.[1]?.headers).toEqual({
+  expect(request.mock.calls[2]?.[1]?.headers).toEqual({
     Authorization: 'Bearer lvce-token',
   })
 })
@@ -788,23 +781,30 @@ test('rejects incomplete card detail responses instead of presenting missing dat
   ).rejects.toThrow('Unable to load card details')
 })
 
-test('returns board metadata and a color icon without fetching the favicon photo', async () => {
-  const request = requestWith({
-    ...board,
-    prefs: {
-      backgroundColor: '#22a06b',
-      backgroundImage: 'https://backgrounds.test/photo.png',
-    },
-  })
+test('embeds a Trello JPEG without a file extension and leaves the favicon photo lazy', async () => {
+  const backgroundImage = 'https://trello-backgrounds.s3.amazonaws.com/photo'
+  const request = requestSequence([
+    Response.json({
+      ...board,
+      prefs: {
+        backgroundColor: '#22a06b',
+        backgroundImage,
+        backgroundImageScaled: [{ url: `${backgroundImage}-small`, width: 64 }],
+      },
+    }),
+    new Response(new Uint8Array([0xff, 0xd8, 0xff]), {
+      headers: { 'Content-Type': 'application/octet-stream' },
+    }),
+  ])
   const result = await loadBoard(
     '5k8NLHLh',
     new AbortController().signal,
     request,
   )
-  expect(request).toHaveBeenCalledTimes(1)
-  expect(result.faviconBackground?.image).toBe(
-    'https://backgrounds.test/photo.png',
-  )
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(request.mock.calls[1]?.[0]).toBe(backgroundImage)
+  expect(result.backgroundImage).toBe('data:image/jpeg;base64,/9j/')
+  expect(result.faviconBackground?.image).toBe(`${backgroundImage}-small`)
   const svg = decodeURIComponent(result.faviconUrl || '')
   expect(svg).toContain('fill="#22a06b"')
   expect(svg).not.toContain('<image')

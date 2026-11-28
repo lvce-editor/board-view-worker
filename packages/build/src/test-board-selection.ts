@@ -27,6 +27,7 @@ export const testBoardSelection = async (
     'base64',
   )
   let originalImageLoads = 0
+  const directAttachmentRequests: string[] = []
   const pastedUrl = 'https://example.com/wiki/Board_(project)?tab=details'
   const autolinkUrl = 'https://example.com/updates'
   const markdownUrl = 'https://example.com/roadmap'
@@ -374,7 +375,12 @@ export const testBoardSelection = async (
       })
       return
     }
-    if (url.pathname === previewPath || url.pathname === pastedAttachmentPath) {
+    if (
+      [previewPath, originalImagePath, pastedAttachmentPath].includes(
+        url.pathname,
+      )
+    ) {
+      directAttachmentRequests.push(url.pathname)
       await route.fulfill({ status: 401 })
       return
     }
@@ -826,17 +832,10 @@ export const testBoardSelection = async (
     await emptyListNotice.waitFor()
     console.log('List actions: click, keyboard dismissal and Add card: pass')
     assert.ok(boardLoads.includes('/api/integrations/trello/boards/22222222'))
-    assert.equal(
-      await page.locator('.BoardViewTrello').evaluate(
-        (element) =>
-          (
-            element as unknown as {
-              style: { backgroundImage: string }
-            }
-          ).style.backgroundImage,
-      ),
-      'url("https://trello-backgrounds.s3.amazonaws.com/engineering.jpg")',
-    )
+    const boardPhoto = await page
+      .locator('.BoardViewTrello')
+      .evaluate((element) => getComputedStyle(element).backgroundImage)
+    assert.match(boardPhoto, /^url\("data:image\/png;base64,/u)
     const connectCovers = page.getByRole('button', {
       name: 'Connect Trello images',
     })
@@ -1086,6 +1085,7 @@ export const testBoardSelection = async (
           ?.naturalWidth === 4,
     )
     assert.equal(originalImageLoads, 1)
+    assert.deepEqual(directAttachmentRequests, [])
     assert.equal(await previewImage.count(), 1)
     await closePreview.press('Escape')
     await preview.waitFor({ state: 'hidden' })

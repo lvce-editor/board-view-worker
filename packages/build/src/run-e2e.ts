@@ -45,6 +45,7 @@ const serve = async (
       })
     } else {
       response.writeHead(200, {
+        'Cross-Origin-Embedder-Policy': 'require-corp',
         'Content-Type':
           mimeTypes[extname(target)] || 'application/octet-stream',
       })

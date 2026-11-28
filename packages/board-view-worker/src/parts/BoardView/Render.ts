@@ -678,18 +678,12 @@ const renderToolbar = (state: BoardState): Dom.Node => {
 }
 
 const getBoardStyle = (board: TrelloBoard | undefined): string => {
-  // The renderer keeps the previous inline style when the next style is empty.
-  if (!board)
-    return 'background-color:var(--BoardBackground);background-image:none'
-  const backgroundImage = board.backgroundImage
-    ? `url("${board.backgroundImage}")`
-    : board.backgroundGradient
-  return [
-    board.backgroundColor && `background-color:${board.backgroundColor}`,
-    backgroundImage && `background-image:${backgroundImage}`,
-  ]
-    .filter(Boolean)
-    .join(';')
+  const color = board?.backgroundColor ?? 'var(--BoardBackground)'
+  // The workbench splits inline style declarations at literal semicolons.
+  const image = board?.backgroundImage
+    ? `url("${board.backgroundImage.replace(';', '\\3b ')}")`
+    : (board?.backgroundGradient ?? 'none')
+  return `background-color:${color};background-image:${image}`
 }
 
 const renderCardLabels = (
