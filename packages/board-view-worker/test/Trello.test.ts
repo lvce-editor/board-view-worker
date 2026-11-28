@@ -781,7 +781,7 @@ test('rejects incomplete card detail responses instead of presenting missing dat
   ).rejects.toThrow('Unable to load card details')
 })
 
-test('embeds an extensionless Trello JPEG and leaves the favicon photo lazy', async () => {
+test('embeds a Trello JPEG without a file extension and leaves the favicon photo lazy', async () => {
   const backgroundImage = 'https://trello-backgrounds.s3.amazonaws.com/photo'
   const request = requestSequence([
     Response.json({
@@ -789,7 +789,7 @@ test('embeds an extensionless Trello JPEG and leaves the favicon photo lazy', as
       prefs: {
         backgroundColor: '#22a06b',
         backgroundImage,
-        backgroundImageScaled: [{ width: 64, url: `${backgroundImage}-small` }],
+        backgroundImageScaled: [{ url: `${backgroundImage}-small`, width: 64 }],
       },
     }),
     new Response(new Uint8Array([0xff, 0xd8, 0xff]), {

@@ -44,7 +44,7 @@ export const loadBackgroundImage = async (
       bytes.set(chunk, offset)
       offset += chunk.length
     }
-    // Trello's background bucket also serves extensionless JPEGs as binary.
+    // Trello's background bucket also serves JPEGs without a file extension as binary.
     if (mime === 'application/octet-stream') {
       if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff)
         return undefined

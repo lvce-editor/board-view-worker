@@ -93,13 +93,8 @@ export const loadImage = async (
             referrerPolicy: 'no-referrer',
             signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
           }))
-    const mime = response?.headers.get('content-type')?.split(';', 1)[0]
-    if (
-      !response?.ok ||
-      !response.body ||
-      !mime ||
-      !imageMimePattern.test(mime)
-    )
+    const mime = response.headers.get('content-type')?.split(';', 1)[0]
+    if (!response.ok || !response.body || !mime || !imageMimePattern.test(mime))
       return undefined
     const blob = await readImage(response.body, mime)
     if (!blob) return undefined
