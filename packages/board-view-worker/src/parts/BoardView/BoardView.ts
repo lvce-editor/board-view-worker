@@ -27,6 +27,7 @@ import { connectCardDetail } from '../CardDetail/CardDetailWorker.ts'
 import { getWorkspaceTitle } from '../WorkspaceTitle/WorkspaceTitle.ts'
 import { createBoardFavicon } from './BoardFavicon.ts'
 import { createSession, type BoardSession } from './BoardSession.ts'
+import { createCardTitleHeights } from './CardTitleHeights.ts'
 import { renderDescriptionMarkdown } from './DescriptionMarkdownWorker.ts'
 import { render, type BoardState } from './Render.ts'
 import {
@@ -415,6 +416,7 @@ export const createInstance = async (
   const notify = async (): Promise<void> => {
     if (!disposed) await context?.requestRerender()
   }
+  const cardTitleHeights = createCardTitleHeights(host.execute, notify)
   const disposeDetail = (): void => {
     const session = detailSession
     detailSession = undefined
@@ -1716,6 +1718,7 @@ export const createInstance = async (
   }
   const instance: BoardViewInstance = {
     dispose(): void {
+      cardTitleHeights.dispose()
       disposed = true
       clearTimeout(boardRefreshTimer)
       cancel()
@@ -1854,7 +1857,11 @@ export const createInstance = async (
         await handleClick(event)
       }
     },
-    render: () => render(state, getDetailDialog()),
+    render: () => {
+      const { board } = state
+      cardTitleHeights.update(board)
+      return render(state, getDetailDialog(), cardTitleHeights.get)
+    },
     renderFocus: (
       oldContext: Readonly<Record<string, boolean>>,
       newContext: Readonly<Record<string, boolean>>,

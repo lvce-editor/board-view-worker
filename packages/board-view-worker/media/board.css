@@ -527,6 +527,7 @@
   outline-offset: 2px;
 }
 .BoardCards {
+  container-type: inline-size;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -558,15 +559,15 @@
   background: var(--BoardBackground);
 }
 .BoardCardCover {
-  aspect-ratio: auto 16 / 9;
   display: block;
   width: 100%;
-  max-height: 150px;
+  height: 142px;
   object-fit: cover;
   border-radius: 5px 5px 0 0;
 }
 .BoardCardLabels {
   display: flex;
+  max-width: 242px;
   flex-wrap: wrap;
   gap: 4px;
   padding: 8px 12px 0;
@@ -607,8 +608,25 @@
   background-color: #f5cd47;
 }
 .BoardCardTitle {
+  max-width: 242px;
   padding: 12px;
-  font-size: 14px;
+  font:
+    400 14px / 21px system-ui,
+    Ubuntu,
+    'Droid Sans',
+    sans-serif;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* The measurement needs the same 218px text area even with a scrollbar.
+   Below this width the browser lays out the card at its natural height. */
+@supports (field-sizing: content) {
+  @container (min-width: 244px) {
+    .BoardCardMeasured {
+      contain: strict;
+      height: var(--BoardCardHeight);
+    }
+  }
 }
 .BoardCardButton:hover {
   background: var(--BoardHover);
@@ -960,17 +978,6 @@
   display: block;
   margin-top: 8px;
 }
-.BoardCardCover {
-  display: block;
-  width: 100%;
-  max-height: 150px;
-  object-fit: cover;
-  border-radius: 5px 5px 0 0;
-}
-.BoardCardTitle {
-  padding: 12px;
-}
-
 .BoardCardDragging {
   opacity: 0.55;
 }
@@ -1080,6 +1087,12 @@ a.BoardPrimaryButton {
   padding: 0 12px 10px;
   color: var(--BoardMutedForeground);
   font-size: 12px;
+  line-height: 18px;
+}
+@container (min-width: 244px) {
+  .BoardCardBadges {
+    flex-wrap: nowrap;
+  }
 }
 .BoardCardBadge {
   display: inline-flex;

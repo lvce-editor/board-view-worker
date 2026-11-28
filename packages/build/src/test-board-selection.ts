@@ -262,7 +262,17 @@ export const testBoardSelection = async (
               index === 69 && { coverImage: offscreenCover }),
             id: `long-list-card-${index}`,
             idList: 'dddddddddddddddddddddddd',
-            name: `Long list card ${index}`,
+            ...(index === 69 && {
+              labels: Array.from({ length: 6 }, (_, label) => ({
+                color: 'blue',
+                id: `long-list-label-${label}`,
+                name: `Label ${label + 1}`,
+              })),
+            }),
+            name:
+              index === 69
+                ? 'A long title with a word that wraps: abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz'
+                : `Long list card ${index}`,
             pos: index + 1,
           })),
         ],
@@ -864,6 +874,32 @@ export const testBoardSelection = async (
       return Boolean(cover?.naturalWidth)
     })
     assert.deepEqual(coverRequests, [visibleCoverPath, offscreenCoverPath])
+    const wrappedCard = longCards.locator('.BoardCard').last()
+    await longCards
+      .locator('.BoardCardMeasured')
+      .last()
+      .waitFor({ state: 'attached' })
+    assert.match(
+      (await wrappedCard.getAttribute('class')) ?? '',
+      /BoardCardMeasured/u,
+    )
+    const wrappedTitle = await wrappedCard
+      .locator('.BoardCardTitle')
+      .textContent()
+    await page.addInitScript((title) => {
+      new MutationObserver((records) => {
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (
+              node instanceof HTMLTextAreaElement &&
+              node.name === 'measureTextBlockHeight' &&
+              node.value === title
+            )
+              document.documentElement.dataset.wrappedTitleRemeasured = 'true'
+          }
+        }
+      }).observe(document, { childList: true, subtree: true })
+    }, wrappedTitle)
     await page.reload()
     await page
       .getByRole('heading', { exact: true, name: 'Engineering' })
@@ -879,7 +915,8 @@ export const testBoardSelection = async (
     await cover.waitFor({ state: 'visible' })
     assert.equal(await cover.getAttribute('loading'), 'lazy')
     assert.equal(await cover.getAttribute('src'), backend + visibleCoverPath)
-    const labels = page.locator('.BoardCardLabels')
+    const coverCard = cover.locator('..')
+    const labels = coverCard.locator('.BoardCardLabels')
     await labels.waitFor()
     assert.equal(await labels.count(), 1)
     assert.deepEqual(
@@ -935,6 +972,52 @@ export const testBoardSelection = async (
       '1',
     )
     assert.equal(await page.locator('.BoardCardBadgeIcon').count(), 2)
+    for (const card of [coverCard, wrappedCard]) {
+      const name = await card.getAttribute('name')
+      assert.ok(name)
+      await page.waitForFunction((cardName) => {
+        const element = document.getElementsByName(cardName)[0]
+        return element && getComputedStyle(element).contain === 'strict'
+      }, name)
+      const heights = await card.evaluate((element) => {
+        const style = getComputedStyle(element)
+        const height = element.getBoundingClientRect().height
+        const measured = Number.parseFloat(
+          style.getPropertyValue('--BoardCardHeight'),
+        )
+        const titleHeight =
+          element.querySelector('.BoardCardTitle')?.getBoundingClientRect()
+            .height ?? 0
+        if (!(element instanceof HTMLElement))
+          throw new TypeError('Expected card button')
+        element.style.contain = 'none'
+        element.style.height = 'auto'
+        const natural = element.getBoundingClientRect().height
+        element.style.removeProperty('contain')
+        element.style.removeProperty('height')
+        return { height, measured, natural, titleHeight }
+      })
+      assert.equal(heights.height, heights.measured)
+      assert.equal(heights.height, heights.natural)
+      assert.ok(heights.titleHeight >= (card === wrappedCard ? 66 : 45))
+    }
+    assert.equal(
+      await page.locator('html').getAttribute('data-wrapped-title-remeasured'),
+      null,
+    )
+    assert.equal(
+      await wrappedCard
+        .locator('.BoardCardLabels')
+        .evaluate((element) => element.getBoundingClientRect().height),
+      28,
+    )
+    await page.setViewportSize({ height: 720, width: 300 })
+    assert.equal(
+      await coverCard.evaluate((element) => getComputedStyle(element).contain),
+      'none',
+    )
+    await page.setViewportSize({ height: 720, width: 1280 })
+
     const cardButton = page.getByRole('button', {
       exact: false,
       name: 'Card with cover',
