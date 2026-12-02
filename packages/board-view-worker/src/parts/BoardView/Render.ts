@@ -566,7 +566,11 @@ const renderColumns = (
         },
         [
           Dom.div('BoardColumnHeader', [
-            Dom.heading(2, 'BoardColumnTitle', list.name),
+            Dom.node(
+              VirtualDomElements.H2,
+              { className: 'BoardColumnTitle', title: list.name },
+              [Dom.textNode(list.name)],
+            ),
             Dom.node(
               VirtualDomElements.Span,
               { className: 'BoardColumnCount' },

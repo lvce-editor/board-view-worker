@@ -719,6 +719,11 @@ export const testBoardSelection = async (
     ] as const) {
       const column = page.getByRole('region', { exact: true, name })
       const title = column.getByRole('heading', { exact: true, name })
+      const header = column.locator('.BoardColumnHeader')
+      assert.equal(
+        await header.evaluate((element) => getComputedStyle(element).contain),
+        'strict',
+      )
       const count = column.locator('.BoardColumnCount')
       const menu = column.getByRole('button', {
         name: `List actions for ${name}`,
