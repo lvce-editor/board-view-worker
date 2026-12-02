@@ -1052,6 +1052,7 @@ export const testBoardSelection = async (
       element.scrollTop = element.scrollHeight
     })
     await wrappedCard.waitFor()
+    const heightClasses = new Set<string>()
     for (const card of [coverCard, wrappedCard]) {
       const name = await card.getAttribute('name')
       assert.ok(name)
@@ -1059,6 +1060,14 @@ export const testBoardSelection = async (
         const element = document.getElementsByName(cardName)[0]
         return element && getComputedStyle(element).contain === 'strict'
       }, name)
+      assert.equal(await card.getAttribute('style'), null)
+      const heightClass = await card.evaluate((element) =>
+        Array.from(element.classList).find((name) =>
+          name.startsWith('BoardCardHeight-'),
+        ),
+      )
+      assert.ok(heightClass)
+      heightClasses.add(heightClass)
       const heights = await card.evaluate((element) => {
         const style = getComputedStyle(element)
         const height = element.getBoundingClientRect().height
@@ -1081,6 +1090,7 @@ export const testBoardSelection = async (
       assert.equal(heights.height, heights.natural)
       assert.ok(heights.titleHeight >= (card === wrappedCard ? 66 : 45))
     }
+    assert.equal(heightClasses.size, 2)
     assert.equal(
       await page.locator('html').getAttribute('data-wrapped-title-remeasured'),
       null,

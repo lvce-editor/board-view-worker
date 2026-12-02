@@ -664,7 +664,7 @@ test('groups cards without dropping empty columns', () => {
       },
     ],
   }
-  const dom = render(
+  const { dom } = render(
     {
       accountConnected: true,
       board: coveredBoard,
@@ -680,6 +680,7 @@ test('groups cards without dropping empty columns', () => {
     indexCardLists(coveredBoard.cards, new Map()),
     new Map(),
     undefined,
+    0,
   )
   expect(dom.filter((node) => node.className === 'BoardColumn')).toHaveLength(2)
   expect(

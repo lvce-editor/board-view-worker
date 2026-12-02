@@ -448,6 +448,7 @@ export const createInstance = async (
   let indexedCards: TrelloBoard['cards'] | undefined
   let indexedHeights: ReadonlyMap<string, number> | undefined
   let lists: ReadonlyMap<string, CardList> = new Map()
+  let css = ''
   const listViewportById = new Map<string, CardViewport>()
   const notify = async (): Promise<void> => {
     if (!disposed) await context?.requestRerender()
@@ -1836,6 +1837,7 @@ export const createInstance = async (
       focusNewCard,
       focusRestore,
     }),
+    getCss: () => css,
     handleBoardCardBlur(name): void {
       if (focusedCardId === name.slice('board-card:'.length))
         focusedCardId = undefined
@@ -2005,13 +2007,16 @@ export const createInstance = async (
           break
         }
       }
-      return render(
+      const { css: renderedCss, dom } = render(
         state,
         getDetailDialog(),
         lists,
         listViewportById,
         focusedCardId,
+        context?.uid ?? 0,
       )
+      css = renderedCss
+      return dom
     },
     renderFocus: (
       oldContext: Readonly<Record<string, boolean>>,
