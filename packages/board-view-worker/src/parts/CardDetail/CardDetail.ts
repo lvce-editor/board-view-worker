@@ -16,16 +16,18 @@ import {
 
 const markdownImageAltCharacters = /[[\]\\\r\n]/gu
 
-interface DescriptionSelection {
+interface TextSelection {
   readonly end: number
   readonly start: number
 }
 
-const insertDescriptionImage = (
+type ImageDraftField = 'commentDraft' | 'editDesc'
+
+const insertImageMarkdown = (
   text: string,
-  { end, start }: DescriptionSelection,
+  { end, start }: TextSelection,
   attachment: CardAttachment,
-): { readonly text: string; readonly selection: DescriptionSelection } => {
+): { readonly text: string; readonly selection: TextSelection } => {
   const before = text.slice(0, start)
   const after = text.slice(end)
   const alt =
@@ -293,29 +295,33 @@ export const createCardDetail: ConnectCardDetail = (host) => {
   }
   const uploadImages = async (
     files: readonly File[],
-    selection?: DescriptionSelection,
+    target?: {
+      readonly field: ImageDraftField
+      readonly selection: TextSelection
+    },
   ): Promise<void> => {
-    const { details, detailsError, editDesc = '' } = state
+    const { details, detailsError } = state
     if (attachmentUpload || !details || detailsError) return
-    let draft = editDesc
-    let currentSelection = selection
+    let draft = target ? state[target.field] || '' : ''
+    let currentSelection = target?.selection
     const upload = runCardAction('upload', async (card) => {
       for (const file of files) {
         const attachment = await host.addAttachment(file)
-        const { details, editDesc: current = '', editingCard } = state
+        const { details, editingCard } = state
         if (disposed || !details || editingCard?.id !== card.id) return
         const attachmentCount =
           Math.max(
             editingCard.attachmentCount ?? 0,
             details.attachments.length,
           ) + 1
-        if (currentSelection) {
+        if (target && currentSelection) {
+          const current = state[target.field] || ''
           // Preserve typing during the upload if the captured selection is stale.
           const range =
             current === draft
               ? currentSelection
               : { end: current.length, start: current.length }
-          const insert = insertDescriptionImage(current, range, attachment)
+          const insert = insertImageMarkdown(current, range, attachment)
           draft = insert.text
           currentSelection = insert.selection
         }
@@ -327,7 +333,11 @@ export const createCardDetail: ConnectCardDetail = (host) => {
             attachments: [...details.attachments, attachment],
           },
           editingCard: { ...editingCard, attachmentCount },
-          ...(selection && { editDesc: draft, editError: undefined }),
+          ...(target && {
+            [target.field]: draft,
+            [target.field === 'commentDraft' ? 'commentError' : 'editError']:
+              undefined,
+          }),
         }
         notify()
       }
@@ -705,16 +715,23 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     selectionStart,
     targetName,
   }: Extract<CardDetailAction, { readonly type: 'paste' }>): void => {
-    const { editDesc = '', editDescription } = state
-    const { length } = editDesc
-    const selection =
-      targetName === 'edit-card-desc' && editDescription
-        ? {
-            end: typeof selectionEnd === 'number' ? selectionEnd : length,
-            start: typeof selectionStart === 'number' ? selectionStart : length,
-          }
-        : undefined
-    void uploadImages(files, selection)
+    const { editDescription } = state
+    let field: ImageDraftField | undefined
+    if (targetName === 'board-comment-text') field = 'commentDraft'
+    else if (targetName === 'edit-card-desc' && editDescription)
+      field = 'editDesc'
+    if (!field) {
+      void uploadImages(files)
+      return
+    }
+    const length = state[field]?.length ?? 0
+    void uploadImages(files, {
+      field,
+      selection: {
+        end: typeof selectionEnd === 'number' ? selectionEnd : length,
+        start: typeof selectionStart === 'number' ? selectionStart : length,
+      },
+    })
   }
   return (action) => {
     if (disposed) return

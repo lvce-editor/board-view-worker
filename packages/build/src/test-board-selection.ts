@@ -1,6 +1,6 @@
 // cspell:words prefs
 
-import type { Browser, Page } from 'playwright'
+import type { Browser, Locator, Page } from 'playwright'
 import assert from 'node:assert/strict'
 
 const readBoardBackground = (page: Page) =>
@@ -64,6 +64,15 @@ export const testBoardSelection = async (
     url: `https://trello.com${pastedAttachmentPath}`,
   }
   const pastedMarkdown = `![${pastedAttachment.name}](${pastedAttachment.url})`
+  const commentAttachmentPath =
+    '/1/cards/aaaaaaaaaaaaaaaaaaaaaaaa/attachments/444444444444444444444444/download/comment.png'
+  const commentAttachment = {
+    mimeType: 'image/png',
+    name: 'comment.png',
+    url: `https://trello.com${commentAttachmentPath}`,
+  }
+  const releaseCommentAttachment = Promise.withResolvers<void>()
+  let commentAttachmentUploaded = false
   let savedCardDescription: string | undefined
   const releaseAttachment = Promise.withResolvers<void>()
   let uploadRequests = 0
@@ -161,7 +170,10 @@ export const testBoardSelection = async (
         imageLoads++
         await releaseImage.promise
       } else {
-        assert.equal(imagePath, pastedAttachmentPath)
+        assert.ok(
+          imagePath === pastedAttachmentPath ||
+            imagePath === commentAttachmentPath,
+        )
       }
       await route.fulfill({ body: pastedImage, contentType: 'image/png' })
       return
@@ -386,9 +398,12 @@ export const testBoardSelection = async (
       return
     }
     if (
-      [previewPath, originalImagePath, pastedAttachmentPath].includes(
-        url.pathname,
-      )
+      [
+        previewPath,
+        originalImagePath,
+        pastedAttachmentPath,
+        commentAttachmentPath,
+      ].includes(url.pathname)
     ) {
       directAttachmentRequests.push(url.pathname)
       await route.fulfill({ status: 401 })
@@ -403,11 +418,17 @@ export const testBoardSelection = async (
       }).formData()
       const file = form.get('file')
       assert.ok(file instanceof File)
-      assert.equal(file.name, pastedAttachment.name)
       assert.equal(file.type, 'image/png')
       assert.deepEqual(Buffer.from(await file.arrayBuffer()), pastedImage)
       assert.equal(url.searchParams.get('setCover'), 'false')
       const headers = { 'Access-Control-Allow-Origin': '*' }
+      if (file.name === commentAttachment.name) {
+        await releaseCommentAttachment.promise
+        commentAttachmentUploaded = true
+        await route.fulfill({ headers, json: commentAttachment })
+        return
+      }
+      assert.equal(file.name, pastedAttachment.name)
       if (++uploadRequests === 1) {
         await route.fulfill({ headers, json: {}, status: 400 })
         return
@@ -490,6 +511,7 @@ export const testBoardSelection = async (
               url: attachmentUrl,
             },
             ...(attachmentUploaded ? [pastedAttachment] : []),
+            ...(commentAttachmentUploaded ? [commentAttachment] : []),
           ],
           desc:
             savedCardDescription ??
@@ -1396,8 +1418,14 @@ export const testBoardSelection = async (
     const afterSelection = `\n\n${previousDescription}`
     const descriptionDraft = beforeSelection + selection + afterSelection
     await markdownSource.fill(descriptionDraft)
-    const paste = (image: boolean): Promise<boolean> =>
-      markdownSource.evaluate(
+    const paste = (
+      input: Locator,
+      image: boolean,
+      name: string,
+      start: number,
+      end: number,
+    ): Promise<boolean> =>
+      input.evaluate(
         (element: HTMLTextAreaElement, { bytes, image, name, start, end }) => {
           const clipboardData = new DataTransfer()
           if (image) {
@@ -1421,19 +1449,31 @@ export const testBoardSelection = async (
         },
         {
           bytes: [...pastedImage],
-          end: beforeSelection.length + selection.length,
+          end,
           image,
-          name: pastedAttachment.name,
-          start: beforeSelection.length,
+          name,
+          start,
         },
+      )
+    const pasteDescription = (image: boolean) =>
+      paste(
+        markdownSource,
+        image,
+        pastedAttachment.name,
+        beforeSelection.length,
+        beforeSelection.length + selection.length,
       )
     const assertDescriptionFocused = (message: string): Promise<void> =>
       markdownSource.evaluate((element, message) => {
         if (document.activeElement !== element) throw new Error(message)
       }, message)
     await assertDescriptionFocused('Description is focused before pasting')
-    assert.equal(await paste(false), true, 'Native text paste is allowed')
-    await paste(true)
+    assert.equal(
+      await pasteDescription(false),
+      true,
+      'Native text paste is allowed',
+    )
+    await pasteDescription(true)
     await dialog
       .getByRole('alert')
       .filter({ hasText: 'Trello rejected this image' })
@@ -1443,7 +1483,7 @@ export const testBoardSelection = async (
     )
     assert.equal(uploadRequests, 1, 'Only images are uploaded')
     assert.equal(await markdownSource.inputValue(), descriptionDraft)
-    await paste(true)
+    await pasteDescription(true)
     await dialog
       .getByRole('status')
       .filter({ hasText: 'Uploading images' })
@@ -1498,6 +1538,55 @@ export const testBoardSelection = async (
     await dialog.waitFor({ state: 'detached' })
     process.stdout.write(
       'Card image paste: native text paste, upload failure, retry, Markdown selection, preview, cover, badge and reopen: pass\n',
+    )
+    await cardButton.click()
+    await commentInput.fill('Screenshot\n\nReplace this\n\nSee above')
+    const commentStart = 'Screenshot\n\n'.length
+    await postComment.and(page.locator(':enabled')).waitFor()
+    await paste(
+      commentInput,
+      true,
+      commentAttachment.name,
+      commentStart,
+      commentStart + 'Replace this'.length,
+    )
+    const uploadingComment = dialog
+      .getByRole('status')
+      .filter({ hasText: 'Uploading images' })
+    await uploadingComment.waitFor()
+    assert.equal(await postComment.isDisabled(), true)
+    releaseCommentAttachment.resolve()
+    await uploadingComment.waitFor({ state: 'detached' })
+    const commentWithImage = `Screenshot\n\n![comment.png](${commentAttachment.url})\n\nSee above`
+    assert.equal(await commentInput.inputValue(), commentWithImage)
+    assert.equal(
+      await commentInput.evaluate(
+        (element) => document.activeElement === element,
+      ),
+      true,
+    )
+    assert.equal(savedCardDescription, savedDescriptionWithImage)
+    assert.deepEqual(commentRequests, [commentText, commentText])
+    await postComment.click()
+    const commentImage = dialog
+      .locator('.BoardActivityText')
+      .getByRole('img', { name: commentAttachment.name })
+    await commentImage.waitFor()
+    await waitForImage('.BoardActivityText img[alt="comment.png"]')
+    assert.deepEqual(commentRequests, [
+      commentText,
+      commentText,
+      commentWithImage,
+    ])
+    assert.deepEqual(directAttachmentRequests, [])
+    await dialog.getByRole('button', { name: 'Close card' }).click()
+    await dialog.waitFor({ state: 'detached' })
+    await cardButton.click()
+    await commentImage.waitFor()
+    await dialog.getByRole('button', { name: 'Close card' }).click()
+    await dialog.waitFor({ state: 'detached' })
+    process.stdout.write(
+      'Comment image paste: upload, selection, submit and reopen: pass\n',
     )
     const draggedCard = page.locator(
       'button[name="board-card:aaaaaaaaaaaaaaaaaaaaaaaa"]',

@@ -135,9 +135,45 @@ const renderCommentComposer = (state: CardDetailState): Dom.Node => {
   ])
 }
 
+const attachmentMarkdown = /^!\[([^\]\n]+)\]\(([^)\s]+)\)$/gmu
+
+const renderActivityText = (
+  text: string,
+  attachments: Readonly<ReadonlyMap<string, CardAttachment>>,
+): Dom.Node => {
+  const children: Dom.Node[] = []
+  let start = 0
+  for (const match of text.matchAll(attachmentMarkdown)) {
+    const [markdown, alt, url] = match
+    const attachment = attachments.get(url)
+    if (!attachment) continue
+    if (start < match.index)
+      children.push(Dom.textNode(text.slice(start, match.index)))
+    children.push(
+      attachment.previewSrc
+        ? Dom.node(VirtualDomElements.Img, {
+            alt,
+            className: 'BoardCommentImage',
+            loading: 'lazy',
+            src: attachment.previewSrc,
+          })
+        : Dom.link(attachment.url, alt, 'BoardAttachmentLink'),
+    )
+    start = match.index + markdown.length
+  }
+  if (start < text.length) children.push(Dom.textNode(text.slice(start)))
+  return Dom.div('BoardActivityText', children)
+}
+
 const renderActivity = (state: CardDetailState): Dom.Node => {
   const { details, detailsError } = state
   const now = Date.now()
+  const attachments = new Map(
+    details?.attachments.map((attachment) => [
+      attachment.url.replaceAll('(', '%28').replaceAll(')', '%29'),
+      attachment,
+    ]),
+  )
   const emptyActivity = detailsError
     ? []
     : [
@@ -174,7 +210,7 @@ const renderActivity = (state: CardDetailState): Dom.Node => {
         ? details.activities.map((activity) =>
             Dom.div('BoardActivity', [
               Dom.div('BoardActivityAuthor', [Dom.textNode(activity.author)]),
-              Dom.div('BoardActivityText', [Dom.textNode(activity.text)]),
+              renderActivityText(activity.text, attachments),
               renderActivityDate(activity.date, now),
             ]),
           )
