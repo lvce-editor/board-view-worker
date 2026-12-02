@@ -1009,6 +1009,7 @@
 .BoardDescriptionHeading {
   margin-block: 20px 8px;
 }
+.BoardCommentLink,
 .BoardDescriptionLink {
   color: var(--BoardFocus);
   overflow-wrap: anywhere;

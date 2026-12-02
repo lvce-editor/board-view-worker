@@ -6,6 +6,7 @@ import {
 } from '@lvce-editor/virtual-dom-worker'
 import type { CardAttachment, CardDetails } from '../BoardView/CardDetails.ts'
 import type { TrelloCard, TrelloList } from '../BoardView/Trello.ts'
+import { parseHttpUrl } from '../BoardView/HttpUrl.ts'
 import * as Dom from '../VirtualDom/VirtualDom.ts'
 
 const primaryButtonClass = mergeClassNames('BoardButton', 'BoardPrimaryButton')
@@ -135,19 +136,36 @@ const renderCommentComposer = (state: CardDetailState): Dom.Node => {
 }
 
 const attachmentMarkdown = /^!\[([^\]\n]+)\]\(([^)\s]+)\)$/gmu
+const linkMarkdown =
+  /(?<![!\\])\[([^\][\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/gu
 
-const renderActivityText = (
+const renderCommentLinks = (text: string): readonly Dom.Node[] => {
+  const children: Dom.Node[] = []
+  let start = 0
+  for (const match of text.matchAll(linkMarkdown)) {
+    const [markdown, label, destination] = match
+    const href = parseHttpUrl(destination)
+    if (!href) continue
+    if (start < match.index)
+      children.push(Dom.textNode(text.slice(start, match.index)))
+    children.push(Dom.link(href, label, 'BoardCommentLink'))
+    start = match.index + markdown.length
+  }
+  if (start < text.length) children.push(Dom.textNode(text.slice(start)))
+  return children
+}
+
+const renderCommentMarkdown = (
   text: string,
   attachments: Readonly<ReadonlyMap<string, CardAttachment>>,
-): Dom.Node => {
+): readonly Dom.Node[] => {
   const children: Dom.Node[] = []
   let start = 0
   for (const match of text.matchAll(attachmentMarkdown)) {
     const [markdown, alt, url] = match
     const attachment = attachments.get(url)
     if (!attachment) continue
-    if (start < match.index)
-      children.push(Dom.textNode(text.slice(start, match.index)))
+    children.push(...renderCommentLinks(text.slice(start, match.index)))
     children.push(
       attachment.previewSrc
         ? Dom.node(VirtualDomElements.Img, {
@@ -160,8 +178,8 @@ const renderActivityText = (
     )
     start = match.index + markdown.length
   }
-  if (start < text.length) children.push(Dom.textNode(text.slice(start)))
-  return Dom.div('BoardActivityText', children)
+  children.push(...renderCommentLinks(text.slice(start)))
+  return children
 }
 
 const renderActivity = (state: CardDetailState): Dom.Node => {
@@ -209,7 +227,12 @@ const renderActivity = (state: CardDetailState): Dom.Node => {
         ? details.activities.map((activity) =>
             Dom.div('BoardActivity', [
               Dom.div('BoardActivityAuthor', [Dom.textNode(activity.author)]),
-              renderActivityText(activity.text, attachments),
+              Dom.div(
+                'BoardActivityText',
+                activity.isComment
+                  ? renderCommentMarkdown(activity.text, attachments)
+                  : [Dom.textNode(activity.text)],
+              ),
               renderActivityDate(activity.date, now),
             ]),
           )

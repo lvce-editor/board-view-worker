@@ -1,13 +1,6 @@
 import { VirtualDomElements } from '@lvce-editor/virtual-dom-worker'
 import * as Dom from '../VirtualDom/VirtualDom.ts'
-
-const safeUrl = (value: string): string | undefined => {
-  if (!URL.canParse(value)) return undefined
-  const url = new URL(value)
-  return url.protocol === 'https:' || url.protocol === 'http:'
-    ? url.href
-    : undefined
-}
+import { parseHttpUrl } from './HttpUrl.ts'
 
 type InlineToken = {
   readonly endIndex: number
@@ -27,7 +20,7 @@ const parseLinkToken = (
   const destinationEnd = text.indexOf(')', destinationStart)
   if (destinationEnd <= destinationStart) return undefined
   const destination = text.slice(destinationStart, destinationEnd)
-  const url = safeUrl(destination)
+  const url = parseHttpUrl(destination)
   if (!url || destination.includes(' ')) return undefined
   const label = text.slice(labelStart, labelEnd)
   const node = image
@@ -81,7 +74,7 @@ const parseAutoLink = (
   if (!match) return undefined
   const [, enclosed, bare] = match
   const label = enclosed ?? trimBareUrl(bare)
-  const url = safeUrl(label)
+  const url = parseHttpUrl(label)
   if (!url) return undefined
   return {
     endIndex: index + (enclosed ? match[0] : label).length,
