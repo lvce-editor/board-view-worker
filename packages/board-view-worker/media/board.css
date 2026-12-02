@@ -668,11 +668,12 @@
   overflow-wrap: anywhere;
 }
 /* The measurement needs the same 218px text area even with a scrollbar.
-   Below this width the browser lays out the card at its natural height. */
+   Keep natural layout until the matching height rule is installed, so a
+   scroll or focus command following a DOM patch sees the full card. */
 @supports (field-sizing: content) {
   @container (min-width: 244px) {
     .BoardCardMeasured {
-      contain: strict;
+      contain: var(--BoardCardContainment, none);
       height: var(--BoardCardHeight);
     }
   }

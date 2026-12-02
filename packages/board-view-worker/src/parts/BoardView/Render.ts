@@ -563,7 +563,7 @@ const renderCss = (heights: Readonly<ReadonlyMap<string, number>>): string =>
     .entries()
     .map(
       ([className, height]: readonly [string, number]) =>
-        `.${className}{--BoardCardHeight:${height}px}`,
+        `.${className}{--BoardCardHeight:${height}px;--BoardCardContainment:strict}`,
     )
     .toArray()
     .join('\n')
