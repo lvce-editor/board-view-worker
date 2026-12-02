@@ -10,6 +10,7 @@ export interface CardAttachment {
 export interface CardActivity {
   readonly author: string
   readonly date: string
+  readonly isComment?: true
   readonly text: string
 }
 
@@ -102,7 +103,13 @@ export const normalizeActivity = (
   const author =
     typeof member?.fullName === 'string' ? member.fullName : 'Trello member'
   const text = activityText(type, data)
-  return text ? { author, date, text } : undefined
+  if (!text) return undefined
+  return {
+    author,
+    date,
+    ...(type === 'commentCard' && { isComment: true }),
+    text,
+  }
 }
 
 export const normalizeDetails = (value: unknown): CardDetails => {
