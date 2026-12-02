@@ -215,7 +215,7 @@ export const testBoardSelection = async (
         status = 403
       } else {
         assert.equal(connected, true, 'Card retry follows Trello authorization')
-        body = { id: 'recovered-card', idList, name, pos: 100 }
+        body = { id: 'recovered-card', idList, name, pos: 1000 }
       }
     } else if (path.endsWith('/token')) {
       body = { accessToken: 'trello-test' }
@@ -268,13 +268,13 @@ export const testBoardSelection = async (
             name: externalCardEdit ? 'Edited in Trello' : 'No activity',
             pos: 2,
           },
-          ...Array.from({ length: 70 }, (_, index) => ({
+          ...Array.from({ length: 500 }, (_, index) => ({
             badges: { attachments: 0, comments: 0 },
             ...(coversConnected &&
-              index === 69 && { coverImage: offscreenCover }),
+              index === 499 && { coverImage: offscreenCover }),
             id: `long-list-card-${index}`,
             idList: 'dddddddddddddddddddddddd',
-            ...(index === 69 && {
+            ...(index === 499 && {
               labels: Array.from({ length: 6 }, (_, label) => ({
                 color: 'blue',
                 id: `long-list-label-${label}`,
@@ -282,7 +282,7 @@ export const testBoardSelection = async (
               })),
             }),
             name:
-              index === 69
+              index === 499
                 ? 'A long title with a word that wraps: abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz'
                 : `Long list card ${index}`,
             pos: index + 1,
@@ -737,7 +737,7 @@ export const testBoardSelection = async (
     for (const [name, total] of [
       ['Todo', '2'],
       ['Doing', '0'],
-      ['Done', '70'],
+      ['Done', '500'],
     ] as const) {
       const column = page.getByRole('region', { exact: true, name })
       const title = column.getByRole('heading', { exact: true, name })
@@ -816,6 +816,33 @@ export const testBoardSelection = async (
     }
     const initialFooterBottom = await footerBottom()
     assert.ok(initialFooterBottom < 720, 'Add control fits in the viewport')
+    const firstLongCard = longCards.locator(
+      '[name="board-card:long-list-card-0"]',
+    )
+    const lastLongCard = longCards.locator(
+      '[name="board-card:long-list-card-499"]',
+    )
+    await lastLongCard.waitFor({ state: 'detached' })
+    await firstLongCard.waitFor()
+    assert.ok((await longCards.locator('.BoardCard').count()) < 20)
+    const fullScrollHeight = await longCards.evaluate(
+      (element) => element.scrollHeight,
+    )
+    assert.ok(fullScrollHeight > 28_000)
+    await page.setViewportSize({ height: 900, width: 1280 })
+    await longCards.locator('[name="board-card:long-list-card-12"]').waitFor()
+    await page.setViewportSize({ height: 720, width: 1280 })
+    await longCards
+      .locator('[name="board-card:long-list-card-12"]')
+      .waitFor({ state: 'detached' })
+    await firstLongCard.focus()
+    await longCards.evaluate((element) => {
+      element.scrollTop = Math.floor(element.scrollHeight / 2)
+    })
+    await longCards.locator('[name="board-card:long-list-card-250"]').waitFor()
+    await firstLongCard.and(page.locator(':focus')).waitFor()
+    await addCard.focus()
+    await firstLongCard.waitFor({ state: 'detached' })
     await longCards.evaluate((element) => {
       element.scrollTop = element.scrollHeight
     })
@@ -823,7 +850,22 @@ export const testBoardSelection = async (
       Math.abs((await footerBottom()) - initialFooterBottom) < 2,
       'Scrolling cards does not move the add control',
     )
-    await longCards.locator('.BoardCard').last().waitFor({ state: 'visible' })
+    await lastLongCard.waitFor()
+    assert.ok(
+      await lastLongCard.evaluate((card) => {
+        const list = card.closest('.BoardCards')!
+        return (
+          card.getBoundingClientRect().bottom <=
+          list.getBoundingClientRect().bottom
+        )
+      }),
+      'The last card fits inside the scrollport',
+    )
+    assert.equal(
+      await longCards.evaluate((element) => element.scrollHeight),
+      fullScrollHeight,
+    )
+    assert.ok((await longCards.locator('.BoardCard').count()) < 20)
     await longCards.evaluate((element) => {
       element.scrollTop = 0
     })
@@ -892,9 +934,13 @@ export const testBoardSelection = async (
     })
     assert.equal(connected, true)
     const offscreenImage = longCards.locator('.BoardCardCover')
-    assert.equal(await offscreenImage.getAttribute('loading'), 'lazy')
+    assert.equal(await offscreenImage.count(), 0)
     assert.deepEqual(coverRequests, [visibleCoverPath])
-    await offscreenImage.scrollIntoViewIfNeeded()
+    await longCards.evaluate((element) => {
+      element.scrollTop = element.scrollHeight
+    })
+    await offscreenImage.waitFor()
+    assert.equal(await offscreenImage.getAttribute('loading'), 'lazy')
     await page.waitForFunction(() => {
       const cover = document.querySelector<HTMLImageElement>(
         '.BoardCardCover[src$=".offscreen"]',
@@ -902,11 +948,8 @@ export const testBoardSelection = async (
       return Boolean(cover?.naturalWidth)
     })
     assert.deepEqual(coverRequests, [visibleCoverPath, offscreenCoverPath])
-    const wrappedCard = longCards.locator('.BoardCard').last()
-    await longCards
-      .locator('.BoardCardMeasured')
-      .last()
-      .waitFor({ state: 'attached' })
+    const wrappedCard = lastLongCard
+    await wrappedCard.and(longCards.locator('.BoardCardMeasured')).waitFor()
     assert.match(
       (await wrappedCard.getAttribute('class')) ?? '',
       /BoardCardMeasured/u,
@@ -1000,6 +1043,10 @@ export const testBoardSelection = async (
       '1',
     )
     assert.equal(await page.locator('.BoardCardBadgeIcon').count(), 2)
+    await longCards.evaluate((element) => {
+      element.scrollTop = element.scrollHeight
+    })
+    await wrappedCard.waitFor()
     for (const card of [coverCard, wrappedCard]) {
       const name = await card.getAttribute('name')
       assert.ok(name)
@@ -2079,7 +2126,7 @@ export const testBoardSelection = async (
         const card = document.querySelector(
           '[name="board-card:recovered-card"]',
         )
-        const cards = card?.parentElement
+        const cards = card?.closest('.BoardCards')
         if (!card || !cards) return false
         const cardBounds = card.getBoundingClientRect()
         const listBounds = cards.getBoundingClientRect()

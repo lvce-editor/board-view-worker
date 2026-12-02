@@ -12,6 +12,13 @@ import type {
   TrelloSearchResult,
 } from './Trello.ts'
 import * as Dom from '../VirtualDom/VirtualDom.ts'
+import {
+  canVirtualize,
+  getCardHeight,
+  renderCardWindow,
+  type CardList,
+  type CardViewport,
+} from './CardLayout.ts'
 
 const primaryButtonClass = mergeClassNames('BoardButton', 'BoardPrimaryButton')
 const cardTitleInputClass = mergeClassNames('BoardInput', 'BoardCardTitleInput')
@@ -548,7 +555,9 @@ const renderListActions = (
 const renderColumns = (
   state: BoardState,
   board: TrelloBoard,
-  cardsByList: Readonly<ReadonlyMap<string, readonly Readonly<Dom.Node>[]>>,
+  lists: Readonly<ReadonlyMap<string, Readonly<CardList>>>,
+  listViewportById: Readonly<ReadonlyMap<string, Readonly<CardViewport>>>,
+  focusedCardId: string | undefined,
   dropTargetId?: string,
 ): Dom.Node => {
   return Dom.node(
@@ -574,11 +583,17 @@ const renderColumns = (
             Dom.node(
               VirtualDomElements.Span,
               { className: 'BoardColumnCount' },
-              [Dom.textNode(String(cardsByList.get(list.id)?.length ?? 0))],
+              [Dom.textNode(String(lists.get(list.id)?.cards.length ?? 0))],
             ),
             renderListActions(state, list.id, list.name),
           ]),
-          Dom.div('BoardCards', cardsByList.get(list.id) ?? []),
+          renderCardList(
+            state,
+            list.id,
+            lists.get(list.id),
+            listViewportById.get(list.id),
+            focusedCardId,
+          ),
           renderComposer(state, list.id, list.name),
         ],
       ),
@@ -739,19 +754,6 @@ const renderCoverAuthorization = (state: BoardState): readonly Dom.Node[] => {
   ]
 }
 
-// The contained layout in board.css gives the cover and badge rows fixed
-// heights, and fits five labels on each 12px row (8px plus the 4px gap).
-const getCardHeight = (
-  card: Readonly<TrelloCard>,
-  titleHeight: number,
-): number => {
-  const coverHeight = card.coverImage ? 142 : 0
-  const labelCount = card.labels?.length ?? 0
-  const labelHeight = labelCount ? 4 + Math.ceil(labelCount / 5) * 12 : 0
-  const badgeHeight = card.commentCount || card.attachmentCount ? 28 : 0
-  return 2 + 24 + coverHeight + labelHeight + titleHeight + badgeHeight
-}
-
 const renderCard = (
   card: Readonly<TrelloCard>,
   titleHeight: number | undefined,
@@ -769,9 +771,11 @@ const renderCard = (
       ),
       draggable,
       name: `board-card:${card.id}`,
+      onBlur: 'handleBoardCardBlur',
       onClick: 'handleClick',
       onDragEnd: 'handleBoardDragEnd',
       onDragStart: 'handleBoardDragStart',
+      onFocus: 'handleBoardCardFocus',
       onKeyDown: 'handleDialogKeyDown',
       onPointerDown: 'handleCardPointerDown',
       ...(titleHeight !== undefined && {
@@ -796,35 +800,61 @@ const renderCard = (
     ],
   )
 
+const renderCardList = (
+  state: BoardState,
+  listId: string,
+  list: Readonly<CardList> | undefined,
+  viewport: CardViewport | undefined,
+  focusedCardId: string | undefined,
+): Dom.Node => {
+  const { draggedCardId, editingCardId, loading } = state
+  const toNode = (
+    card: Readonly<TrelloCard>,
+    titleHeight: number | undefined,
+  ): Dom.Node =>
+    renderCard(
+      card,
+      titleHeight,
+      !editingCardId && !loading,
+      draggedCardId === card.id,
+    )
+  const children = list
+    ? renderCardWindow(list, viewport, focusedCardId, draggedCardId, toNode)
+    : []
+  return Dom.div('BoardCardsViewport', [
+    Dom.node(
+      VirtualDomElements.Div,
+      {
+        className: 'BoardCards',
+        'data-list': listId,
+        onScroll: 'handleBoardCardsScroll',
+      },
+      children,
+    ),
+    ...(list && canVirtualize(list)
+      ? [
+          Dom.node(
+            VirtualDomElements.Div,
+            {
+              ariaHidden: true,
+              className: 'BoardCardsResizeProbe',
+              onScroll: 'handleBoardCardsResize',
+            },
+            [Dom.div('BoardCardsResizeTarget', [])],
+          ),
+        ]
+      : []),
+  ])
+}
+
 export const render = (
   state: BoardState,
-  cardDialog?: Dom.Node,
-  getTitleHeight?: (title: string) => number | undefined,
+  cardDialog: Dom.Node | undefined,
+  lists: Readonly<ReadonlyMap<string, Readonly<CardList>>>,
+  listViewportById: Readonly<ReadonlyMap<string, Readonly<CardViewport>>>,
+  focusedCardId: string | undefined,
 ): Dom.Node => {
-  const {
-    board,
-    boardId,
-    discoveringBoards,
-    draggedCardId,
-    dropTargetId,
-    editingCardId,
-    loading,
-  } = state
-  const cards = board?.cards || []
-  const cardsByList = new Map<string, Dom.Node[]>()
-  for (const card of cards) {
-    const cards = cardsByList.get(card.idList) || []
-    const titleHeight = getTitleHeight?.(card.name)
-    cards.push(
-      renderCard(
-        card,
-        titleHeight,
-        !editingCardId && !loading,
-        draggedCardId === card.id,
-      ),
-    )
-    cardsByList.set(card.idList, cards)
-  }
+  const { board, boardId, discoveringBoards, dropTargetId, loading } = state
   const errorNode = renderError(state)
   const setup =
     board || (loading && (boardId || discoveringBoards))
@@ -842,7 +872,14 @@ export const render = (
       ...renderCoverAuthorization(state),
       ...(board
         ? [
-            renderColumns(state, board, cardsByList, dropTargetId),
+            renderColumns(
+              state,
+              board,
+              lists,
+              listViewportById,
+              focusedCardId,
+              dropTargetId,
+            ),
             ...(board.lists.length === 0
               ? [
                   Dom.div('BoardEmpty', [

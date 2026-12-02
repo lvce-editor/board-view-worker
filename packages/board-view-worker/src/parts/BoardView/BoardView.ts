@@ -27,6 +27,12 @@ import { connectCardDetail } from '../CardDetail/CardDetailWorker.ts'
 import { getWorkspaceTitle } from '../WorkspaceTitle/WorkspaceTitle.ts'
 import { createBoardFavicon } from './BoardFavicon.ts'
 import { createSession, type BoardSession } from './BoardSession.ts'
+import {
+  getCardScrollTop,
+  indexCardLists,
+  type CardList,
+  type CardViewport,
+} from './CardLayout.ts'
 import { createCardTitleHeights } from './CardTitleHeights.ts'
 import { renderDescriptionMarkdown } from './DescriptionMarkdownWorker.ts'
 import { render, type BoardState } from './Render.ts'
@@ -130,6 +136,20 @@ interface CardPrefetch {
 }
 
 interface BoardViewInstance extends VirtualDomViewInstance, BoardDragHandlers {
+  readonly handleBoardCardBlur: (name: string) => void
+  readonly handleBoardCardFocus: (name: string) => void
+  readonly handleBoardCardsResize: (
+    listId: string,
+    scrollTop: number,
+    height: number,
+    width: number,
+  ) => void
+  readonly handleBoardCardsScroll: (
+    listId: string,
+    scrollTop: number,
+    height: number,
+    width: number,
+  ) => void
   readonly handleCardPaste: (
     files: unknown,
     targetName?: unknown,
@@ -422,6 +442,13 @@ export const createInstance = async (
   let focusNewCard = false
   let focusRestore = false
   let focusRestoreName = 'board-overview'
+  let focusedCardId: string | undefined
+  let revealCardId: string | undefined
+  let scrollPosition: readonly [] | readonly [string, number] = []
+  let indexedCards: TrelloBoard['cards'] | undefined
+  let indexedHeights: ReadonlyMap<string, number> | undefined
+  let lists: ReadonlyMap<string, CardList> = new Map()
+  const listViewportById = new Map<string, CardViewport>()
   const notify = async (): Promise<void> => {
     if (!disposed) await context?.requestRerender()
   }
@@ -515,6 +542,7 @@ export const createInstance = async (
     const { editingCardId } = state
     if (editingCardId) {
       focusRestoreName = `board-card:${editingCardId}`
+      revealCardId = editingCardId
       focusRestore = !focusRestore
     }
     state = { ...state, editingCardId: undefined }
@@ -1086,6 +1114,7 @@ export const createInstance = async (
       host.session.set(boardId, { board: updated })
       state = { ...state, board: updated, cardDraft: undefined }
       focusRestoreName = `board-card:${card.id}`
+      revealCardId = card.id
       focusRestore = !focusRestore
     } catch (error) {
       if (disposed || generation !== requestGeneration) return
@@ -1292,7 +1321,10 @@ export const createInstance = async (
           }
         }
         closeEditor()
-        if (archived) focusRestoreName = 'board-overview'
+        if (archived) {
+          focusRestoreName = 'board-overview'
+          revealCardId = undefined
+        }
         cancel()
         void notify()
       },
@@ -1758,6 +1790,25 @@ export const createInstance = async (
       return '[role="dialog"]'
     return ''
   }
+  const setCardViewport = (
+    listId: string,
+    scrollTop: number,
+    height: number,
+    width: number,
+  ): void => {
+    if (
+      !lists.has(listId) ||
+      !Number.isFinite(scrollTop) ||
+      !Number.isFinite(height) ||
+      !Number.isFinite(width)
+    )
+      return
+    listViewportById.set(listId, {
+      height,
+      scrollTop: Math.max(0, scrollTop),
+      width,
+    })
+  }
   const instance: BoardViewInstance = {
     dispose(): void {
       cardTitleHeights.dispose()
@@ -1780,6 +1831,19 @@ export const createInstance = async (
       focusNewCard,
       focusRestore,
     }),
+    handleBoardCardBlur(name): void {
+      if (focusedCardId === name.slice('board-card:'.length))
+        focusedCardId = undefined
+    },
+    handleBoardCardFocus(name): void {
+      focusedCardId = name.slice('board-card:'.length)
+    },
+    handleBoardCardsResize: setCardViewport,
+    handleBoardCardsScroll(listId, scrollTop, height, width): void {
+      // The resize probe only runs where CSS can enforce the measured heights.
+      if (listViewportById.has(listId))
+        setCardViewport(listId, scrollTop, height, width)
+    },
     // View commands are serialized: return before waiting for a rerender
     // queued behind this command, including the optimistic drop frame.
     handleBoardDragEnd(): void {
@@ -1913,7 +1977,36 @@ export const createInstance = async (
     render: () => {
       const { board } = state
       cardTitleHeights.update(board)
-      return render(state, getDetailDialog(), cardTitleHeights.get)
+      const heights = cardTitleHeights.get()
+      const cards = board?.cards
+      if (indexedCards !== cards || indexedHeights !== heights) {
+        indexedCards = cards
+        indexedHeights = heights
+        lists = indexCardLists(cards, heights)
+        for (const id of listViewportById.keys()) {
+          if (!lists.has(id)) listViewportById.delete(id)
+        }
+      }
+      if (revealCardId !== undefined) {
+        const cardId = revealCardId
+        revealCardId = undefined
+        for (const [id, list] of lists) {
+          const viewport = listViewportById.get(id)
+          if (!viewport) continue
+          const scrollTop = getCardScrollTop(list, viewport, cardId)
+          if (scrollTop === undefined) continue
+          listViewportById.set(id, { ...viewport, scrollTop })
+          scrollPosition = [`[data-list="${id}"]`, scrollTop]
+          break
+        }
+      }
+      return render(
+        state,
+        getDetailDialog(),
+        lists,
+        listViewportById,
+        focusedCardId,
+      )
     },
     renderFocus: (
       oldContext: Readonly<Record<string, boolean>>,
@@ -1926,6 +2019,11 @@ export const createInstance = async (
         return '[name="board-card-title"]'
       if (oldContext.focusRestore === newContext.focusRestore) return ''
       return `[name="${focusRestoreName}"]`
+    },
+    renderScrollPosition() {
+      const position = scrollPosition
+      scrollPosition = []
+      return position
     },
     renderTitle: (): string => {
       const { board } = state
@@ -1959,6 +2057,36 @@ export const view: View<VirtualDomViewInstance> = {
   create: createInstance,
   displayName: 'Boards',
   eventListeners: [
+    {
+      name: 'handleBoardCardsScroll',
+      params: [
+        'handleBoardCardsScroll',
+        'event.currentTarget.dataset.list',
+        'event.currentTarget.scrollTop',
+        'event.currentTarget.clientHeight',
+        'event.currentTarget.clientWidth',
+      ],
+      passive: true,
+    },
+    {
+      name: 'handleBoardCardsResize',
+      params: [
+        'handleBoardCardsResize',
+        'event.currentTarget.previousElementSibling.dataset.list',
+        'event.currentTarget.previousElementSibling.scrollTop',
+        'event.currentTarget.previousElementSibling.clientHeight',
+        'event.currentTarget.previousElementSibling.clientWidth',
+      ],
+      passive: true,
+    },
+    {
+      name: 'handleBoardCardBlur',
+      params: ['handleBoardCardBlur', 'event.currentTarget.name'],
+    },
+    {
+      name: 'handleBoardCardFocus',
+      params: ['handleBoardCardFocus', 'event.currentTarget.name'],
+    },
     {
       name: 'handleCardPointerDown',
       params: [

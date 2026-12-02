@@ -15,7 +15,7 @@ type GetHeight = (title: string) => number | undefined
 
 interface CardTitleHeights {
   readonly dispose: () => void
-  readonly get: GetHeight
+  readonly get: () => ReadonlyMap<string, number>
   readonly update: (board: Readonly<TrelloBoard> | undefined) => void
 }
 
@@ -136,7 +136,7 @@ export const createCardTitleHeights = (
     dispose(): void {
       controller?.abort()
     },
-    get: (title) => heights.get(title),
+    get: () => heights,
     update(board): void {
       const cards = board?.cards
       if (cards === previousCards) return
