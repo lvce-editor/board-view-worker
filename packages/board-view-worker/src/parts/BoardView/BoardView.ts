@@ -1064,6 +1064,8 @@ export const createInstance = async (
       }
       host.session.set(boardId, { board: updated })
       state = { ...state, board: updated, cardDraft: undefined }
+      focusRestoreName = `board-card:${card.id}`
+      focusRestore = !focusRestore
     } catch (error) {
       if (disposed || generation !== requestGeneration) return
       state = {

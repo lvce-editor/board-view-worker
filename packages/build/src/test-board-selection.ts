@@ -1871,9 +1871,10 @@ export const testBoardSelection = async (
     const gradientIcon = await readBoardIcon()
     assert.ok(gradientIcon.includes('stop-color="#a82be0"'))
     assert.ok(gradientIcon.includes('stop-color="#ff58b0"'))
-    await page
-      .getByRole('button', { exact: true, name: 'Add a card to Todo' })
-      .click()
+    await addCard.click()
+    await longCards.evaluate((element) => {
+      element.scrollTop = 0
+    })
     const draft = 'Retained Trello draft'
     await title.fill(draft)
     const add = page.getByRole('button', { exact: true, name: 'Add card' })
@@ -1888,6 +1889,7 @@ export const testBoardSelection = async (
       .filter({ hasText: 'Trello denied access to add this card' })
       .waitFor()
     assert.equal(await title.inputValue(), draft)
+    assert.equal(await longCards.evaluate((element) => element.scrollTop), 0)
     const composer = page.locator('.BoardCardComposer')
     const composerBox = await composer.boundingBox()
     const reconnectBox = await reconnect.boundingBox()
@@ -1927,10 +1929,29 @@ export const testBoardSelection = async (
       'Reconnecting does not submit the draft',
     )
     await add.click()
-    await page.getByRole('button', { name: draft }).waitFor()
+    await longCards.getByRole('button', { name: draft }).waitFor()
+    await page.waitForFunction(
+      () => {
+        const card = document.querySelector(
+          '[name="board-card:recovered-card"]',
+        )
+        const cards = card?.parentElement
+        if (!card || !cards) return false
+        const cardBounds = card.getBoundingClientRect()
+        const listBounds = cards.getBoundingClientRect()
+        return (
+          cards.scrollHeight > cards.clientHeight &&
+          cards.scrollHeight - cards.clientHeight - cards.scrollTop <= 1 &&
+          cardBounds.top >= listBounds.top &&
+          cardBounds.bottom <= listBounds.bottom
+        )
+      },
+      undefined,
+      { timeout: 5000 },
+    )
     assert.deepEqual(createRequests, [
-      { idList: 'bbbbbbbbbbbbbbbbbbbbbbbb', name: draft },
-      { idList: 'bbbbbbbbbbbbbbbbbbbbbbbb', name: draft },
+      { idList: 'dddddddddddddddddddddddd', name: draft },
+      { idList: 'dddddddddddddddddddddddd', name: draft },
     ])
     process.stdout.write('Add card recovers from Trello write denial: pass\n')
 
