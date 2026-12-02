@@ -6,7 +6,6 @@ import {
 } from '@lvce-editor/virtual-dom-worker'
 import type { CardAttachment, CardDetails } from '../BoardView/CardDetails.ts'
 import type { TrelloCard, TrelloList } from '../BoardView/Trello.ts'
-import { renderCardLoading } from '../BoardView/RenderCardLoading.ts'
 import * as Dom from '../VirtualDom/VirtualDom.ts'
 
 const primaryButtonClass = mergeClassNames('BoardButton', 'BoardPrimaryButton')
@@ -427,8 +426,7 @@ export const renderCardDialog = (
     postingComment,
     savingCard,
   } = state
-  if (!editingCard) return undefined
-  if (detailsLoading && !details) return renderCardLoading()
+  if (!editingCard || (detailsLoading && !details)) return undefined
   const detailsUnavailable = Boolean(
     detailsError || detailsLoading || postingComment,
   )

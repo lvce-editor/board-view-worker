@@ -1312,6 +1312,24 @@ export const testBoardSelection = async (
     await page.waitForURL((url) => url.hash === '#22222222')
     await page.setViewportSize({ height: 720, width: 1280 })
     // Keyboard activation also loads and revalidates cached details.
+    await page.evaluate(() => {
+      const selector = '.BoardCardLoading [role="status"]'
+      const observer = new MutationObserver((records) => {
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (
+              node instanceof Element &&
+              (node.matches(selector) || node.querySelector(selector))
+            ) {
+              document.documentElement.dataset.cardLoadingShown = 'true'
+              observer.disconnect()
+              return
+            }
+          }
+        }
+      })
+      observer.observe(document, { childList: true, subtree: true })
+    })
     await cardButton.focus()
     await Promise.all([
       page.waitForRequest(
@@ -1325,6 +1343,11 @@ export const testBoardSelection = async (
       .getByText('Please review the attached design.', { exact: true })
       .waitFor()
     await dialog.getByRole('heading', { name: 'Card notes' }).waitFor()
+    assert.equal(
+      await page.locator('html').getAttribute('data-card-loading-shown'),
+      null,
+      'Opening cached details does not flash the loading toast',
+    )
     await page.waitForFunction(
       () =>
         globalThis.document.activeElement?.getAttribute('role') === 'dialog',
