@@ -845,6 +845,7 @@ export const testBoardSelection = async (
     await doingActions.getByRole('button', { name: 'Add card' }).click()
     await doingActions.waitFor({ state: 'hidden' })
     await emptyListTitle.and(page.locator(':focus')).waitFor()
+    assert.equal(await emptyListTitle.getAttribute('autocomplete'), 'off')
     assert.equal(
       await emptyListTitle.getAttribute('placeholder'),
       'Enter a card title',

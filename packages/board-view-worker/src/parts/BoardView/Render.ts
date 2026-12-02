@@ -99,7 +99,7 @@ const renderComposer = (
   return Dom.form('board-create-card', 'BoardCardComposer', [
     Dom.node(VirtualDomElements.TextArea, {
       ariaLabel: 'Card title',
-      autoComplete: 'off',
+      autocomplete: 'off',
       className: cardTitleInputClass,
       disabled: draft.saving || busy,
       name: 'board-card-title',
