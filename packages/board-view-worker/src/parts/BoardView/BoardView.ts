@@ -55,6 +55,7 @@ const hostedBoardUrl = 'https://lvce-editor.github.io/board-view-worker/boards/'
 const hostedBoardPath = new URL(hostedBoardUrl).pathname
 const hostedHomePath = new URL('..', hostedBoardUrl).pathname
 const boardRefreshInterval = 15_000
+const cardLoadingDelay = 300
 const isCardTitleBlur = (event: Readonly<ViewEvent>): boolean =>
   event.type === 'blur' && event.name === 'board-card-title'
 
@@ -407,6 +408,8 @@ export const createInstance = async (
     focusImagePreview: false,
   }
   let detailFrame: CardDetailFrame | undefined
+  let detailLoadingTimer: ReturnType<typeof setTimeout> | undefined
+  let detailLoadingVisible = false
   let detailSession:
     | {
         readonly dispatch: DispatchCardDetail
@@ -426,6 +429,8 @@ export const createInstance = async (
     const session = detailSession
     detailSession = undefined
     detailFrame = undefined
+    clearTimeout(detailLoadingTimer)
+    detailLoadingVisible = false
     detailStartupFailed = false
     if (session) {
       session.controller.abort()
@@ -1309,6 +1314,7 @@ export const createInstance = async (
       moveCard: (listId) => host.moveCard(card.id, listId, signal),
       publish(frame): void {
         if (signal.aborted) return
+        if (frame.dialog) clearTimeout(detailLoadingTimer)
         detailFrame = frame
         detailFocus = frame.focus
         void notify()
@@ -1323,6 +1329,10 @@ export const createInstance = async (
         ),
     })
     detailSession = { controller, dispatch, pending: 0 }
+    detailLoadingTimer = setTimeout(() => {
+      detailLoadingVisible = true
+      void notify()
+    }, cardLoadingDelay)
     void sendDetail({
       card,
       focus: detailFocus,
@@ -1709,7 +1719,10 @@ export const createInstance = async (
     const { editingCardId } = state
     if (!editingCardId) return undefined
     if (detailStartupFailed) return renderCardStartupError()
-    return detailFrame?.dialog ?? renderCardLoading()
+    return (
+      detailFrame?.dialog ??
+      (detailLoadingVisible ? renderCardLoading() : undefined)
+    )
   }
   const renderDetailFocus = (
     oldContext: Readonly<Record<string, boolean>>,
