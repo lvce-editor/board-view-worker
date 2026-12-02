@@ -1,6 +1,10 @@
 import { VirtualDomElements } from '@lvce-editor/virtual-dom-worker'
 import * as Dom from '../VirtualDom/VirtualDom.ts'
 
+// Keep the card detail node in place while the toast is delayed.
+export const renderCardLoadingPlaceholder = (): Dom.Node =>
+  Dom.node(VirtualDomElements.Div, { style: 'display: none' })
+
 export const renderCardLoading = (): Dom.Node =>
   Dom.node(
     VirtualDomElements.Div,
