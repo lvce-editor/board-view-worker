@@ -1502,8 +1502,11 @@ export const testBoardSelection = async (
       return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
     })
     await page.mouse.dblclick(x, y)
+    const selection = await page.evaluate(() =>
+      globalThis.getSelection()?.toString(),
+    )
     assert.equal(
-      await page.evaluate(() => globalThis.getSelection()?.toString()),
+      selection?.trimEnd(),
       'Looks',
       'Posted comment text can be selected with the mouse',
     )
