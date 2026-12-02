@@ -1,7 +1,7 @@
 {
   "id": "builtin.board-view",
   "name": "Boards",
-  "icon": "media/chat.svg",
+  "icon": "media/board.svg",
   "workerName": "Board View Worker",
   "description": "Independent boards for LVCE Editor",
   "repository": "https://github.com/lvce-editor/board-view-worker",
@@ -62,7 +62,7 @@
       "displayName": "Boards",
       "id": "chat2.views.board",
       "title": "Boards",
-      "icon": "media/chat.svg",
+      "icon": "media/board.svg",
       "kind": "virtualDom",
       "showSideBarHeader": false
     }
