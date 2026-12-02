@@ -489,7 +489,7 @@ export const testBoardSelection = async (
               data: {
                 text:
                   load === 1
-                    ? 'Please review the attached design.'
+                    ? 'Please review the [attached design](https://example.com/design).'
                     : 'The design review is complete.',
               },
               date: new Date(activityNow).toISOString(),
@@ -1168,6 +1168,13 @@ export const testBoardSelection = async (
     const inlineImageSource = await image.getAttribute('src')
     assert.match(inlineImageSource || '', /^data:image\/png;base64,/u)
     assert.equal(
+      await dialog
+        .getByRole('region', { name: 'Comments and activity' })
+        .getByRole('link', { exact: true, name: 'attached design' })
+        .getAttribute('href'),
+      'https://example.com/design',
+    )
+    assert.equal(
       await image.evaluate(async (element) => {
         const img = element as HTMLImageElement
         await img.decode()
@@ -1433,7 +1440,9 @@ export const testBoardSelection = async (
       'The card header stays in place as the refreshed description grows',
     )
     assert.equal(
-      await dialog.getByText('Please review the attached design.').count(),
+      await dialog
+        .getByRole('link', { exact: true, name: 'attached design' })
+        .count(),
       0,
     )
     assert.equal(detailLoads, 2, 'Each opening makes one card details request')
@@ -1448,7 +1457,9 @@ export const testBoardSelection = async (
     assert.equal(await postComment.isDisabled(), true)
     await commentInput.fill('   ')
     assert.equal(await postComment.isDisabled(), true)
-    const commentText = 'Looks good & ready.\nThanks!'
+    const commentText = `See [the project](${pastedUrl}) and [the roadmap](${markdownUrl}).\nThanks! [unsafe](javascript:alert(1)) ![external](https://example.com/image.png)`
+    const renderedComment =
+      'See the project and the roadmap.\nThanks! [unsafe](javascript:alert(1)) ![external](https://example.com/image.png)'
     await commentInput.fill(`  ${commentText}  `)
     await postComment.click()
     await dialog
@@ -1467,9 +1478,19 @@ export const testBoardSelection = async (
     )
     releaseComment.resolve()
     await dialog.getByText('Comment author', { exact: true }).waitFor()
+    const postedActivity = dialog.locator('.BoardActivityText').first()
+    assert.equal(await postedActivity.textContent(), renderedComment)
+    assert.equal(await postedActivity.getByRole('link').count(), 2)
+    const projectLink = postedActivity.getByRole('link', {
+      name: 'the project',
+    })
+    assert.equal(await projectLink.getAttribute('href'), pastedUrl)
+    assert.equal(await projectLink.getAttribute('rel'), 'noopener noreferrer')
     assert.equal(
-      await dialog.locator('.BoardActivityText').first().textContent(),
-      commentText,
+      await postedActivity
+        .getByRole('link', { name: 'the roadmap' })
+        .getAttribute('href'),
+      markdownUrl,
     )
     assert.equal(await commentInput.inputValue(), '')
     assert.deepEqual(commentRequests, [commentText, commentText])
@@ -1489,10 +1510,15 @@ export const testBoardSelection = async (
       [detailWorker],
       'Reopening a card reuses the detail worker',
     )
-    assert.equal(
-      await dialog.locator('.BoardActivityText').first().textContent(),
-      commentText,
-    )
+    assert.equal(await postedActivity.textContent(), renderedComment)
+    assert.equal(await projectLink.getAttribute('href'), pastedUrl)
+    const [commentLinkPage] = await Promise.all([
+      page.waitForEvent('popup'),
+      projectLink.click(),
+    ])
+    await commentLinkPage.getByText('Board project', { exact: true }).waitFor()
+    assert.equal(commentLinkPage.url(), pastedUrl)
+    await commentLinkPage.close()
     await dialog.getByRole('button', { name: 'Close card' }).click()
     await dialog.waitFor({ state: 'detached' })
     process.stdout.write(

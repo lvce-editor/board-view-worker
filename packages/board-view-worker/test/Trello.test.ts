@@ -687,6 +687,7 @@ test('loads card attachments and comments directly, discarding unsafe links and 
       {
         author: 'A member',
         date: '2026-11-16',
+        isComment: true,
         text: '<script>plain text</script>',
       },
       {
