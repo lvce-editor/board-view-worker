@@ -1700,8 +1700,8 @@ export const testBoardSelection = async (
       await page.keyboard.press('N')
       await page.waitForFunction(
         (value) =>
-          globalThis.document.querySelector<HTMLInputElement>(
-            'input[name="board-card-title"]',
+          globalThis.document.querySelector<HTMLTextAreaElement>(
+            '[name="board-card-title"]',
           )?.value === value,
         'N',
       )
@@ -1969,10 +1969,36 @@ export const testBoardSelection = async (
     await longCards.evaluate((element) => {
       element.scrollTop = 0
     })
+    const add = page.getByRole('button', { exact: true, name: 'Add card' })
+    const emptyTitleBox = await title.boundingBox()
+    await title.fill('1'.repeat(120))
+    await add.and(page.locator(':enabled')).waitFor()
+    const wrappedTitleBox = await title.boundingBox()
+    assert.ok(
+      emptyTitleBox &&
+        wrappedTitleBox &&
+        wrappedTitleBox.height > emptyTitleBox.height,
+      'The title grows when an unbroken word wraps',
+    )
+    assert.equal(wrappedTitleBox.width, emptyTitleBox.width)
+    await title.selectText()
+    await title.press('Backspace')
+    await add.and(page.locator(':disabled')).waitFor()
+    assert.equal(await title.inputValue(), '')
+    assert.equal((await title.boundingBox())?.height, emptyTitleBox.height)
+    await title.press('Enter')
+    await page.waitForFunction(
+      () =>
+        document.querySelector<HTMLTextAreaElement>('.BoardCardTitleInput')
+          ?.value === '',
+    )
+    assert.equal(createRequests.length, 0)
+    process.stdout.write('Add card title grows and shrinks with text: pass\n')
     const draft = 'Retained Trello draft'
     await title.fill(draft)
-    const add = page.getByRole('button', { exact: true, name: 'Add card' })
-    await add.click()
+    await add.and(page.locator(':enabled')).waitFor()
+    await title.selectText()
+    await title.press('Enter')
     const reconnect = page.getByRole('button', {
       exact: true,
       name: 'Reconnect Trello',

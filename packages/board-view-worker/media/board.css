@@ -1160,9 +1160,13 @@ a.BoardPrimaryButton {
   margin: 0 12px 12px;
 }
 .BoardCardTitleInput {
+  field-sizing: content;
   min-height: 44px;
+  max-height: min(10lh, 35vh);
   padding: 10px 12px;
   border-radius: 6px;
+  overflow-wrap: anywhere;
+  resize: none;
 }
 .BoardCardTitleInput::placeholder {
   color: var(--BoardMutedForeground);
