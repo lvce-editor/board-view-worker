@@ -2164,6 +2164,8 @@ export const testBoardSelection = async (
     process.stdout.write('Add card recovers from Trello write denial: pass\n')
 
     // Search from a different board and open the copied card URL in a new tab.
+    await boardSearch.fill('')
+    await page.locator('.BoardSearchResults').waitFor({ state: 'detached' })
     await boardSearch.fill('cover')
     const cardResult = page.getByRole('button', {
       name: 'Card with cover Engineering · Todo',
