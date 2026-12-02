@@ -1511,6 +1511,25 @@ export const testBoardSelection = async (
       'Reopening a card reuses the detail worker',
     )
     assert.equal(await postedActivity.textContent(), renderedComment)
+    await postedActivity.scrollIntoViewIfNeeded()
+    const { x, y } = await postedActivity.evaluate((element) => {
+      const text = element.firstChild
+      if (!text) throw new Error('Expected posted comment text')
+      const range = element.ownerDocument.createRange()
+      range.setStart(text, 0)
+      range.setEnd(text, 'See'.length)
+      const bounds = range.getBoundingClientRect()
+      return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
+    })
+    await page.mouse.dblclick(x, y)
+    const selectedCommentText = await page.evaluate(() =>
+      globalThis.getSelection()?.toString(),
+    )
+    assert.equal(
+      selectedCommentText?.trimEnd(),
+      'See',
+      'Posted comment text can be selected with the mouse',
+    )
     assert.equal(await projectLink.getAttribute('href'), pastedUrl)
     const [commentLinkPage] = await Promise.all([
       page.waitForEvent('popup'),
@@ -1522,7 +1541,7 @@ export const testBoardSelection = async (
     await dialog.getByRole('button', { name: 'Close card' }).click()
     await dialog.waitFor({ state: 'detached' })
     process.stdout.write(
-      'Card comments: validation, failed write, retry, activity, badge and reopen: pass\n',
+      'Card comments: validation, failed write, retry, activity, badge, reopen, links and text selection: pass\n',
     )
     await cardButton.click()
     await descriptionEdit.click()
