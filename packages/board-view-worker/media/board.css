@@ -901,6 +901,12 @@
   background: var(--BoardHover);
   white-space: pre-wrap;
 }
+.BoardCommentImage {
+  display: block;
+  max-width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+}
 .BoardActivityDate {
   font-size: 12px;
   color: var(--BoardMutedForeground);
