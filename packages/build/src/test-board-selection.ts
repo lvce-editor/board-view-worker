@@ -1489,14 +1489,28 @@ export const testBoardSelection = async (
       [detailWorker],
       'Reopening a card reuses the detail worker',
     )
+    const postedCommentText = dialog.locator('.BoardActivityText').first()
+    assert.equal(await postedCommentText.textContent(), commentText)
+    await postedCommentText.scrollIntoViewIfNeeded()
+    const { x, y } = await postedCommentText.evaluate((element) => {
+      const text = element.firstChild
+      if (!text) throw new Error('Expected posted comment text')
+      const range = element.ownerDocument.createRange()
+      range.setStart(text, 0)
+      range.setEnd(text, 'Looks'.length)
+      const bounds = range.getBoundingClientRect()
+      return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
+    })
+    await page.mouse.dblclick(x, y)
     assert.equal(
-      await dialog.locator('.BoardActivityText').first().textContent(),
-      commentText,
+      await page.evaluate(() => globalThis.getSelection()?.toString()),
+      'Looks',
+      'Posted comment text can be selected with the mouse',
     )
     await dialog.getByRole('button', { name: 'Close card' }).click()
     await dialog.waitFor({ state: 'detached' })
     process.stdout.write(
-      'Card comments: validation, failed write, retry, activity, badge and reopen: pass\n',
+      'Card comments: validation, failed write, retry, activity, badge, reopen and text selection: pass\n',
     )
     await cardButton.click()
     await descriptionEdit.click()

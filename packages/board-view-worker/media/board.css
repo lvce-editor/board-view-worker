@@ -938,6 +938,7 @@
   border-radius: 8px;
   background: var(--BoardHover);
   white-space: pre-wrap;
+  user-select: text;
 }
 .BoardCommentImage {
   display: block;
