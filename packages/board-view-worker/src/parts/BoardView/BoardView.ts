@@ -1107,6 +1107,11 @@ export const createInstance = async (
         AbortSignal.any([controller.signal, AbortSignal.timeout(45_000)]),
       )
       if (disposed || generation !== requestGeneration) return
+      // Keep the list virtualized when the new card and its focus target arrive.
+      if (listViewportById.has(card.idList)) {
+        await cardTitleHeights.ensure(card.name)
+        if (disposed || generation !== requestGeneration) return
+      }
       const updated = {
         ...board,
         cards: [...board.cards, card].toSorted((a, b) => a.pos - b.pos),

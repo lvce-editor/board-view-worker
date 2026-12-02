@@ -85,6 +85,9 @@ export const testBoardSelection = async (
   let fail = false
   let connected = true
   const createRequests: { idList: string; name: string }[] = []
+  let createdCard:
+    | { id: string; idList: string; name: string; pos: number }
+    | undefined
   const authPath = '/auth/trello/connect'
   const coverAuthPath = '/auth/trello/covers/connect'
   const visibleCoverPath = '/auth/trello/covers/image/nonce.tag.visible'
@@ -215,7 +218,8 @@ export const testBoardSelection = async (
         status = 403
       } else {
         assert.equal(connected, true, 'Card retry follows Trello authorization')
-        body = { id: 'recovered-card', idList, name, pos: 1000 }
+        createdCard = { id: 'recovered-card', idList, name, pos: 1000 }
+        body = createdCard
       }
     } else if (path.endsWith('/token')) {
       body = { accessToken: 'trello-test' }
@@ -287,6 +291,7 @@ export const testBoardSelection = async (
                 : `Long list card ${index}`,
             pos: index + 1,
           })),
+          ...(id === '33333333' && createdCard ? [createdCard] : []),
         ],
         coverConnectionRequired: !coversConnected,
         id,
@@ -819,9 +824,9 @@ export const testBoardSelection = async (
     const firstLongCard = longCards.locator(
       '[name="board-card:long-list-card-0"]',
     )
-    const lastLongCard = longCards.locator(
-      '[name="board-card:long-list-card-499"]',
-    )
+    const lastLongCard = longCards.getByRole('button', {
+      name: /A long title with a word that wraps:/u,
+    })
     await lastLongCard.waitFor({ state: 'detached' })
     await firstLongCard.waitFor()
     assert.ok((await longCards.locator('.BoardCard').count()) < 20)
@@ -2120,7 +2125,9 @@ export const testBoardSelection = async (
       'Reconnecting does not submit the draft',
     )
     await add.click()
-    await longCards.getByRole('button', { name: draft }).waitFor()
+    const addedCard = longCards.getByRole('button', { name: draft })
+    await addedCard.and(page.locator(':focus')).waitFor()
+    assert.ok((await longCards.locator('.BoardCard').count()) < 20)
     await page.waitForFunction(
       () => {
         const card = document.querySelector(

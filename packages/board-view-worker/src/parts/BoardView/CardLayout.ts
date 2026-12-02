@@ -119,7 +119,6 @@ const renderRange = (
     pinned.every((index) => index < start || index >= limit)
   )
     return Dom.node(VirtualDomElements.Div, {
-      ariaHidden: true,
       style: `height:${offsets[limit] - offsets[Math.min(start, limit)]}px`,
     })
   if (end - start === 1) {
@@ -171,7 +170,7 @@ export const getCardScrollTop = (
   if (!offsets || index === undefined) return undefined
   const { height, scrollTop } = viewport
   const start = offsets[index]
-  const end = offsets[index + 1] - cardGap
+  const end = offsets[index + 1]
   const target = Math.min(start, Math.max(end - height, scrollTop))
   return target === scrollTop ? undefined : target
 }
