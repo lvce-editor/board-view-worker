@@ -139,6 +139,11 @@ interface BoardViewInstance extends VirtualDomViewInstance, BoardDragHandlers {
     button: number,
     primary: boolean,
   ) => void
+  readonly handleCardTitleInput: (
+    value: unknown,
+    inputType: unknown,
+    isComposing: unknown,
+  ) => void
   readonly handleDialogKeyDown: (
     key: unknown,
     targetName?: unknown,
@@ -1180,6 +1185,17 @@ export const createInstance = async (
         break
     }
   }
+  const submitCardTitle = async (title: string): Promise<void> => {
+    const { cardDraft: draftWithLineBreak } = state
+    // Render the browser's line break first so restoring the title emits a
+    // value patch, even when validation or a failed request keeps the field open.
+    await notify()
+    const { cardDraft } = state
+    if (disposed || cardDraft !== draftWithLineBreak) return
+    handleInput('board-card-title', title)
+    void createCard()
+    await notify()
+  }
   const prefetchCard = (name: string): void => {
     const { board, editingCardId, loading } = state
     if (disposed || editingCardId || loading || !name.startsWith('board-card:'))
@@ -1802,6 +1818,17 @@ export const createInstance = async (
     ): void {
       if (button === 0 && primary) prefetchCard(name)
     },
+    handleCardTitleInput(
+      value: unknown,
+      inputType: unknown,
+      isComposing: unknown,
+    ): void {
+      const { cardDraft } = state
+      if (!cardDraft || cardDraft.saving || typeof value !== 'string') return
+      handleInput('board-card-title', value)
+      if (inputType === 'insertLineBreak' && isComposing !== true)
+        void submitCardTitle(cardDraft.title)
+    },
     handleDialogKeyDown(
       key: unknown,
       targetName?: unknown,
@@ -1947,6 +1974,15 @@ export const view: View<VirtualDomViewInstance> = {
         'event.target.name',
         'event.target.selectionStart',
         'event.target.selectionEnd',
+      ],
+    },
+    {
+      name: 'handleCardTitleInput',
+      params: [
+        'handleCardTitleInput',
+        'event.target.value',
+        'event.inputType',
+        'event.isComposing',
       ],
     },
     {
