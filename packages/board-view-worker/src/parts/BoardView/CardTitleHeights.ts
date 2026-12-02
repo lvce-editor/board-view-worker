@@ -15,7 +15,8 @@ type GetHeight = (title: string) => number | undefined
 
 interface CardTitleHeights {
   readonly dispose: () => void
-  readonly get: GetHeight
+  readonly ensure: (title: string) => Promise<void>
+  readonly get: () => ReadonlyMap<string, number>
   readonly update: (board: Readonly<TrelloBoard> | undefined) => void
 }
 
@@ -136,7 +137,12 @@ export const createCardTitleHeights = (
     dispose(): void {
       controller?.abort()
     },
-    get: (title) => heights.get(title),
+    async ensure(title): Promise<void> {
+      if (heights.has(title)) return
+      const height = await measureTitle(title, execute)
+      if (height !== undefined) heights = new Map(heights).set(title, height)
+    },
+    get: () => heights,
     update(board): void {
       const cards = board?.cards
       if (cards === previousCards) return
@@ -162,7 +168,7 @@ export const createCardTitleHeights = (
       )
         .then(async (measured) => {
           if (request.signal.aborted || measured.size === previous.size) return
-          heights = measured
+          heights = new Map([...heights, ...measured])
           await notify()
         })
         .catch(() => {

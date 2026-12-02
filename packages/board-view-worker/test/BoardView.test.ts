@@ -7,6 +7,7 @@ import {
   createInstance as createBoardInstance,
   type BoardHost,
 } from '../src/parts/BoardView/BoardView.ts'
+import { indexCardLists } from '../src/parts/BoardView/CardLayout.ts'
 import { renderDescriptionMarkdown } from '../src/parts/BoardView/DescriptionMarkdown.ts'
 import { render } from '../src/parts/BoardView/Render.ts'
 import { TrelloError, type TrelloBoard } from '../src/parts/BoardView/Trello.ts'
@@ -663,17 +664,23 @@ test('groups cards without dropping empty columns', () => {
       },
     ],
   }
-  const dom = render({
-    accountConnected: true,
-    board: coveredBoard,
-    boardId: '5k8NLHLh',
-    boards: [],
-    connectedIds: [],
-    connectedNames: {},
-    error: undefined,
-    loading: false,
-    providerSelected: false,
-  })
+  const dom = render(
+    {
+      accountConnected: true,
+      board: coveredBoard,
+      boardId: '5k8NLHLh',
+      boards: [],
+      connectedIds: [],
+      connectedNames: {},
+      error: undefined,
+      loading: false,
+      providerSelected: false,
+    },
+    undefined,
+    indexCardLists(coveredBoard.cards, new Map()),
+    new Map(),
+    undefined,
+  )
   expect(dom.filter((node) => node.className === 'BoardColumn')).toHaveLength(2)
   expect(
     dom.filter((node) => String(node.className).includes('BoardCardButton')),

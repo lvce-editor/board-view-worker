@@ -538,12 +538,49 @@
   outline: 2px solid var(--BoardFocus);
   outline-offset: 2px;
 }
+.BoardCardsViewport {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  position: relative;
+}
 .BoardCards {
   container-type: inline-size;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-anchor: none;
   padding-inline: 12px;
+  scrollbar-width: thin;
+}
+.BoardCardsRange {
+  display: flow-root;
+}
+/* Virtual DOM views receive scroll events. A hidden snap point at the far
+   edge generates one on mount and whenever the viewport changes size. */
+.BoardCardsResizeProbe {
+  display: none;
+}
+@supports (field-sizing: content) {
+  .BoardCardsResizeProbe {
+    display: block;
+    inset: 0;
+    overflow: scroll;
+    pointer-events: none;
+    position: absolute;
+    scroll-snap-type: both mandatory;
+    scrollbar-width: none;
+    visibility: hidden;
+  }
+}
+.BoardCardsResizeTarget {
+  position: absolute;
+  inset-block-start: 32767px;
+  inset-inline-start: 32767px;
+  width: 1px;
+  height: 1px;
+  scroll-snap-align: end;
 }
 
 .BoardCardsDropTarget {
