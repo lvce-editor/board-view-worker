@@ -11,6 +11,7 @@ import type {
   TrelloCard,
   TrelloSearchResult,
 } from './Trello.ts'
+import { getBoardHash } from '../BoardUrl/BoardUrl.ts'
 import * as Dom from '../VirtualDom/VirtualDom.ts'
 import {
   canVirtualize,
@@ -620,7 +621,8 @@ const renderColumns = (
 }
 
 const renderToolbar = (state: BoardState): Dom.Node => {
-  const { board, cardDraft, loading, optionsOpen } = state
+  const { board, boardId, cardDraft, loading, optionsOpen } = state
+  const overviewDisabled = loading || Boolean(cardDraft?.saving)
   return Dom.node(
     VirtualDomElements.Div,
     {
@@ -634,13 +636,27 @@ const renderToolbar = (state: BoardState): Dom.Node => {
             VirtualDomElements.Nav,
             { ariaLabel: 'Breadcrumb', className: 'BoardBreadcrumb' },
             [
-              Dom.button('board-overview', 'Boards', 'BoardBreadcrumbButton', {
-                disabled: loading || Boolean(cardDraft?.saving),
-              }),
+              Dom.node(
+                VirtualDomElements.A,
+                {
+                  className: 'BoardBreadcrumbOverview',
+                  name: 'board-overview',
+                  ...(overviewDisabled
+                    ? { ariaDisabled: true }
+                    : { href: '#', onClick: 'handleClick' }),
+                },
+                [Dom.textNode('Boards')],
+              ),
               Dom.node(VirtualDomElements.Span, { ariaHidden: true }, [
                 Dom.textNode('/'),
               ]),
-              Dom.heading(1, 'BoardTitle', board.name),
+              Dom.heading(1, 'BoardTitle', [
+                Dom.node(
+                  VirtualDomElements.A,
+                  { href: getBoardHash(boardId) },
+                  [Dom.textNode(board.name)],
+                ),
+              ]),
             ],
           )
         : Dom.heading(1, 'BoardTitle', 'Boards'),

@@ -2318,18 +2318,30 @@ export const testBoardSelection = async (
       level: 1,
       name: 'Engineering',
     })
-    const boardsButton = breadcrumb.getByRole('button', {
+    const boardsLink = breadcrumb.getByRole('link', {
       exact: true,
       name: 'Boards',
     })
-    await boardHeading.waitFor()
+    const currentBoardLink = boardHeading.getByRole('link', {
+      name: 'Engineering',
+    })
+    await currentBoardLink.waitFor()
+    assert.equal(
+      await currentBoardLink.evaluate(
+        (link) => (link as HTMLAnchorElement).href,
+      ),
+      boardUrl.href,
+    )
+    assert.equal(await boardsLink.getAttribute('href'), '#')
+    await currentBoardLink.press('Enter')
+    assert.equal(directPage.url(), boardUrl.href)
     const headingFont = await boardHeading.evaluate((heading) => {
       const { fontSize, fontWeight } = getComputedStyle(heading)
       return { fontSize, fontWeight }
     })
     assert.deepEqual(
-      await boardsButton.evaluate((button) => {
-        const { fontSize, fontWeight } = getComputedStyle(button)
+      await boardsLink.evaluate((link) => {
+        const { fontSize, fontWeight } = getComputedStyle(link)
         return { fontSize, fontWeight }
       }),
       headingFont,
@@ -2402,10 +2414,17 @@ export const testBoardSelection = async (
     await directPage.getByRole('searchbox', { name: 'Search boards' }).focus()
     await directPage.keyboard.press('Shift+Tab')
     assert.ok(
-      await boardsButton.evaluate(
-        (button) =>
-          button === globalThis.document.activeElement &&
-          globalThis.getComputedStyle(button).outlineStyle === 'solid',
+      await currentBoardLink.evaluate(
+        (link) => link === globalThis.document.activeElement,
+      ),
+      'The current board link is keyboard reachable',
+    )
+    await directPage.keyboard.press('Shift+Tab')
+    assert.ok(
+      await boardsLink.evaluate(
+        (link) =>
+          link === globalThis.document.activeElement &&
+          globalThis.getComputedStyle(link).outlineStyle === 'solid',
       ),
       'Boards is keyboard reachable with visible focus',
     )
