@@ -946,7 +946,7 @@ export const createTrelloClient = (
       (source, downloadSignal) =>
         downloadAttachment(source, downloadSignal, config),
     )
-    return image ? { ...attachment, previewSrc: image.src } : attachment
+    return image ? { ...attachment, preview: image } : attachment
   }
   const loadCard = async (
     id: string,
@@ -980,8 +980,8 @@ export const createTrelloClient = (
               pending = loadAttachmentPreview(attachment, token, signal, config)
               previews.set(previewUrl, pending)
             }
-            const { previewSrc } = await pending
-            return previewSrc ? { ...attachment, previewSrc } : attachment
+            const { preview } = await pending
+            return preview ? { ...attachment, preview } : attachment
           }),
         ),
       })

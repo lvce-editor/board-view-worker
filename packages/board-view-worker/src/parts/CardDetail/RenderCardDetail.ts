@@ -167,12 +167,13 @@ const renderCommentMarkdown = (
     if (!attachment) continue
     children.push(...renderCommentLinks(text.slice(start, match.index)))
     children.push(
-      attachment.previewSrc
+      attachment.preview
         ? Dom.node(VirtualDomElements.Img, {
             alt,
             className: 'BoardCommentImage',
             loading: 'lazy',
-            src: attachment.previewSrc,
+            src: attachment.preview.src,
+            style: attachment.preview.style,
           })
         : Dom.link(attachment.url, alt, 'BoardAttachmentLink'),
     )
@@ -381,7 +382,7 @@ const renderAttachment = (
   index: number,
 ): Dom.Node =>
   Dom.div('BoardAttachment', [
-    ...(attachment.previewSrc
+    ...(attachment.preview
       ? [
           Dom.node(
             VirtualDomElements.Button,
@@ -396,7 +397,7 @@ const renderAttachment = (
               Dom.node(VirtualDomElements.Img, {
                 alt: '',
                 className: 'BoardAttachmentPreview',
-                src: attachment.previewSrc,
+                src: attachment.preview.src,
               }),
             ],
           ),

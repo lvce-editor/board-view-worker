@@ -578,10 +578,10 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     if (trigger?.startsWith('board-attachment-image:')) {
       const index = Number(trigger.slice('board-attachment-image:'.length))
       const attachment = details?.attachments[index]
-      if (!attachment?.previewSrc) return true
+      if (!attachment?.preview) return true
       const preview = openImagePreview(
         attachment.name,
-        attachment.previewSrc,
+        attachment.preview.src,
         trigger,
       )
       if (attachment.previewUrl !== attachment.url) {

@@ -1,8 +1,12 @@
-import { imageMimePattern, trelloImageUrl } from './DescriptionImages.ts'
+import {
+  imageMimePattern,
+  trelloImageUrl,
+  type PreparedImage,
+} from './DescriptionImages.ts'
 
 export interface CardAttachment {
   readonly name: string
-  readonly previewSrc?: string
+  readonly preview?: PreparedImage
   readonly previewUrl?: string
   readonly url: string
 }

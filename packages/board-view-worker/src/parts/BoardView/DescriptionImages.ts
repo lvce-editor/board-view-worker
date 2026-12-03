@@ -58,7 +58,7 @@ const readImage = async (
   return size ? new Blob(chunks, { type: mime }) : undefined
 }
 
-interface PreparedImage {
+export interface PreparedImage {
   readonly src: string
   readonly style: string
 }
