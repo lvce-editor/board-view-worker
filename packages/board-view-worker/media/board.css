@@ -76,28 +76,25 @@
   gap: 8px;
   min-width: 0;
 }
-.BoardBreadcrumbButton {
+.BoardBreadcrumbOverview {
   flex: none;
   min-height: 24px;
-  padding: 0;
-  border: 0;
+}
+.BoardBreadcrumb a {
   border-radius: 4px;
   color: inherit;
-  background: transparent;
-  font: inherit;
-  cursor: pointer;
+  text-decoration: none;
 }
-.BoardBreadcrumbButton:hover:not(:disabled) {
+.BoardBreadcrumb a[href]:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.BoardBreadcrumbButton:focus-visible {
+.BoardBreadcrumb a:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
-.BoardBreadcrumbButton:disabled {
+.BoardBreadcrumbOverview:not([href]) {
   opacity: 0.6;
-  cursor: default;
 }
 .BoardSearch {
   position: relative;
