@@ -23,7 +23,7 @@
   "author": "Lvce Editor",
   "license": "MIT",
   "devDependencies": {
-    "@lvce-editor/eslint-config": "^18.17.0",
+    "@lvce-editor/eslint-config": "^19.0.1",
     "eslint": "10.15.0",
     "knip": "^6.48.0",
     "prettier": "^4.0.0-alpha.13",

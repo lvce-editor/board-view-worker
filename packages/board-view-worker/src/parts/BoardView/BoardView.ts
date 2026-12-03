@@ -240,7 +240,7 @@ const getTrelloReturnTarget = (
   if (!url) return undefined
   if (url.protocol === 'lvce:' || url.protocol === 'lvce-oss:') return 'desktop'
   if (url.origin !== 'https://lvce-editor.github.io') return undefined
-  const [, app] = url.pathname.split('/')
+  const [, app] = url.pathname.split('/', 2)
   if (app === 'board-view-worker') return 'board'
   if (app === 'lvce-editor') return 'editor'
   return undefined
@@ -304,7 +304,7 @@ const readConnectedNames = async (
     const saved = await read(connectionNamesPreference)
     if (typeof saved === 'object' && saved !== null) {
       for (const [id, name] of Object.entries(saved)) {
-        if (!ids.includes(id) || typeof name !== 'string' || !name.trim())
+        if (typeof name !== 'string' || !ids.includes(id) || !name.trim())
           continue
         names[id] = name
       }
@@ -471,14 +471,14 @@ export const createInstance = async (
     detailFrame = undefined
     stopDetailLoading()
     detailStartupFailed = false
-    if (session) {
-      session.controller.abort()
-      void Promise.try(() => session.dispatch({ type: 'dispose' })).catch(
-        () => {
-          // The worker may already be shutting down.
-        },
-      )
+    if (!session) {
+      return
     }
+
+    session.controller.abort()
+    void Promise.try(() => session.dispatch({ type: 'dispose' })).catch(() => {
+      // The worker may already be shutting down.
+    })
   }
   const sendDetail = async (action: CardDetailAction): Promise<void> => {
     const session = detailSession
@@ -556,9 +556,9 @@ export const createInstance = async (
   ): void => {
     const { faviconBackground } = board
     if (
-      !faviconBackground?.image ||
       disposed ||
-      requestGeneration !== generation
+      requestGeneration !== generation ||
+      !faviconBackground?.image
     )
       return
     faviconController?.abort()
@@ -569,8 +569,8 @@ export const createInstance = async (
       .then(async (faviconUrl) => {
         if (
           disposed ||
-          requestController.signal.aborted ||
-          requestGeneration !== generation
+          requestGeneration !== generation ||
+          requestController.signal.aborted
         )
           return
         const { board: current } = state
@@ -654,17 +654,19 @@ export const createInstance = async (
     refreshFavicon(id, board, requestGeneration)
     if (cached && isCurrent())
       void refreshBoard(true, card ? undefined : cardId)
-    if (!(await saved) && isCurrent()) {
-      state = {
-        ...state,
-        error: {
-          code: 'BOARD_SETTINGS_FAILED',
-          message:
-            'The board is connected, but its details could not be saved. Reconnect it next time.',
-        },
-      }
-      await notify()
+    if ((await saved) || !isCurrent()) {
+      return
     }
+
+    state = {
+      ...state,
+      error: {
+        code: 'BOARD_SETTINGS_FAILED',
+        message:
+          'The board is connected, but its details could not be saved. Reconnect it next time.',
+      },
+    }
+    await notify()
   }
   const connect = async (cardId?: string, useCache = false): Promise<void> => {
     const { board, boardId } = state
@@ -741,9 +743,8 @@ export const createInstance = async (
       if (!disposed && generation === requestGeneration) {
         state = {
           ...state,
-          accountConnected: isReauthorizationRequired(error)
-            ? false
-            : Boolean(accountConnected),
+          accountConnected:
+            !isReauthorizationRequired(error) && Boolean(accountConnected),
           board,
           error:
             error instanceof TrelloError
@@ -786,7 +787,8 @@ export const createInstance = async (
     const saved = saveBoardPreferences(ids)
     await setBoardHash(host, '')
     await syncTab('Boards')
-    if (!(await saved) && !disposed && requestGeneration === generation) {
+    const preferencesSaved = await saved
+    if (!disposed && !preferencesSaved && requestGeneration === generation) {
       state = {
         ...state,
         error: {
@@ -847,7 +849,7 @@ export const createInstance = async (
     signal: Readonly<AbortSignal>,
   ): Promise<void> => {
     const boards = await host.cachedBoards(signal)
-    if (signal.aborted || !boards) return
+    if (!boards || signal.aborted) return
     state = {
       ...state,
       accountConnected: true,
@@ -1087,9 +1089,9 @@ export const createInstance = async (
       !board ||
       editingCardId ||
       !cardDraft ||
-      cardDraft.saving ||
       authorizing ||
       loading ||
+      cardDraft.saving ||
       !cardDraft.title.trim() ||
       cardDraft.title.trim().length > 16_384 ||
       board.lists.every((list) => list.id !== cardDraft.listId)
@@ -1145,16 +1147,20 @@ export const createInstance = async (
   const openNewCard = (listId: string): void => {
     const { authorizing, board, cardDraft, editingCardId, loading } = state
     if (
-      !editingCardId &&
-      !loading &&
-      !authorizing &&
-      !cardDraft?.saving &&
-      board?.lists.some((list) => list.id === listId)
+      !(
+        !editingCardId &&
+        !loading &&
+        !authorizing &&
+        !cardDraft?.saving &&
+        board?.lists.some((list) => list.id === listId)
+      )
     ) {
-      if (cardDraft?.listId !== listId)
-        state = { ...state, cardDraft: { listId, saving: false, title: '' } }
-      focusNewCard = !focusNewCard
+      return
     }
+
+    if (cardDraft?.listId !== listId)
+      state = { ...state, cardDraft: { listId, saving: false, title: '' } }
+    focusNewCard = !focusNewCard
   }
   const cancelCard = (): void => {
     const { cardDraft } = state
@@ -1233,6 +1239,8 @@ export const createInstance = async (
           searchResults: [],
         }
         startSearch(value)
+        break
+      case undefined:
         break
     }
   }
@@ -1403,9 +1411,9 @@ export const createInstance = async (
     Boolean(
       accountConnected &&
       board &&
-      !cardDraft?.saving &&
       !draggedCardId &&
       !loading &&
+      !cardDraft?.saving &&
       (!editingCardId ||
         (detailFrame && !detailFrame.busy && !detailSession?.pending)),
     )
@@ -1792,7 +1800,7 @@ export const createInstance = async (
       return '[name="board-card-actions"]'
     if (editingCardId && oldContext.focusComment !== newContext.focusComment)
       return '[name="board-comment-text"]'
-    if (oldContext.focusEditor !== newContext.focusEditor && editingCardId)
+    if (editingCardId && oldContext.focusEditor !== newContext.focusEditor)
       return '[role="dialog"]'
     return ''
   }
@@ -1866,8 +1874,8 @@ export const createInstance = async (
         loading ||
         editingCardId ||
         !draggedCardId ||
-        !board?.lists.some(({ id }) => id === listId) ||
-        dropTargetId === listId
+        dropTargetId === listId ||
+        !board?.lists.some(({ id }) => id === listId)
       )
         return
       state = { ...state, dropTargetId: listId }
@@ -1919,7 +1927,7 @@ export const createInstance = async (
       isComposing: unknown,
     ): void {
       const { cardDraft } = state
-      if (!cardDraft || cardDraft.saving || typeof value !== 'string') return
+      if (!cardDraft || typeof value !== 'string' || cardDraft.saving) return
       handleInput('board-card-title', value)
       if (inputType === 'insertLineBreak' && isComposing !== true)
         void submitCardTitle(cardDraft.title)
@@ -1968,18 +1976,19 @@ export const createInstance = async (
         }
         if (listActionsId) state = { ...state, listActionsId: undefined }
       }
-      if (await handleCardDetailEvent(event)) return
-      if (await handleSearchEvent(event)) return
-      if (handleNonClickEvent(event)) return
+      if (
+        (await handleCardDetailEvent(event)) ||
+        (await handleSearchEvent(event)) ||
+        handleNonClickEvent(event)
+      )
+        return
       if (isCardTitleBlur(event)) {
         // Keep entered text when focus moves to a composer action.
         dismissCardAfterBlur()
         return
       }
-      if (event.type === 'click') {
-        if (handleActionClick(event.name)) return
-        await handleClick(event)
-      }
+      if (event.type !== 'click' || handleActionClick(event.name)) return
+      await handleClick(event)
     },
     render: () => {
       const { board } = state
@@ -2025,7 +2034,7 @@ export const createInstance = async (
       const detailSelector = renderDetailFocus(oldContext, newContext)
       if (detailSelector) return detailSelector
       const { cardDraft } = state
-      if (oldContext.focusNewCard !== newContext.focusNewCard && cardDraft)
+      if (cardDraft && oldContext.focusNewCard !== newContext.focusNewCard)
         return '[name="board-card-title"]'
       if (oldContext.focusRestore === newContext.focusRestore) return ''
       return `[name="${focusRestoreName}"]`

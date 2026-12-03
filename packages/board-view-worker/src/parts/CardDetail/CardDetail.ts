@@ -21,8 +21,6 @@ interface TextSelection {
   readonly start: number
 }
 
-type ImageDraftField = 'commentDraft' | 'editDesc'
-
 const insertImageMarkdown = (
   text: string,
   { end, start }: TextSelection,
@@ -43,6 +41,7 @@ const insertImageMarkdown = (
 }
 
 export const createCardDetail: ConnectCardDetail = (host) => {
+  type ImageDraftField = 'commentDraft' | 'editDesc'
   let state: CardDetailState = { lists: [] }
   let publishedState: CardDetailState | undefined
   let disposed = false
@@ -135,9 +134,9 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     pendingDescriptionKey = undefined
     if (
       disposed ||
-      currentEditingCard?.id !== cardId ||
+      isEditingDescription ||
       currentEditDesc !== text ||
-      isEditingDescription
+      currentEditingCard?.id !== cardId
     )
       return
     state = { ...state, ...preview, descriptionRendering: false }
@@ -357,7 +356,8 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     })
   const changeCardPlacement = (listId?: string): Promise<void> =>
     runCardAction(listId ? 'move' : 'archive', async () => {
-      if (!(await saveCard()) || disposed) return
+      const saved = await saveCard()
+      if (disposed || !saved) return
       if (listId) await host.moveCard(listId)
       else await host.archiveCard()
       const { editingCard } = state
@@ -630,6 +630,8 @@ export const createCardDetail: ConnectCardDetail = (host) => {
         break
       case 'board-card-save-retry':
         void saveCard()
+        break
+      case undefined:
         break
     }
   }

@@ -527,25 +527,24 @@ export const renderCardDialog = (
                     value: editDescription ? 'Preview' : 'Edit',
                   }),
                 ]),
-                ...(editDescription
-                  ? [
-                      Dom.node(
-                        VirtualDomElements.Label,
-                        { className: 'BoardField' },
-                        [
-                          Dom.textNode('Markdown source'),
-                          Dom.node(VirtualDomElements.TextArea, {
-                            ariaLabel: 'Markdown source',
-                            className: descriptionInputClass,
-                            disabled: inputsDisabled,
-                            name: 'edit-card-desc',
-                            onInput: 'handleInput',
-                            value: editDesc || '',
-                          }),
-                        ],
-                      ),
-                    ]
-                  : [renderDescriptionPreview(state)]),
+
+                editDescription
+                  ? Dom.node(
+                      VirtualDomElements.Label,
+                      { className: 'BoardField' },
+                      [
+                        Dom.textNode('Markdown source'),
+                        Dom.node(VirtualDomElements.TextArea, {
+                          ariaLabel: 'Markdown source',
+                          className: descriptionInputClass,
+                          disabled: inputsDisabled,
+                          name: 'edit-card-desc',
+                          onInput: 'handleInput',
+                          value: editDesc || '',
+                        }),
+                      ],
+                    )
+                  : renderDescriptionPreview(state),
               ],
             ),
             Dom.node(

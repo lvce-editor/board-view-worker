@@ -310,7 +310,8 @@ const trelloLabelColors = new Set([
 
 const normalizeLabels = (value: unknown): readonly TrelloLabel[] => {
   if (!Array.isArray(value)) return []
-  return value.flatMap((label) => {
+  const labels: TrelloLabel[] = []
+  for (const label of value) {
     if (
       !isRecord(label) ||
       typeof label.id !== 'string' ||
@@ -319,15 +320,46 @@ const normalizeLabels = (value: unknown): readonly TrelloLabel[] => {
       !label.name.trim() ||
       typeof label.color !== 'string'
     )
-      return []
-    return [
-      {
-        color: trelloLabelColors.has(label.color) ? label.color : 'unknown',
-        id: label.id,
-        name: label.name,
-      },
-    ]
-  })
+      continue
+    labels.push({
+      color: trelloLabelColors.has(label.color) ? label.color : 'unknown',
+      id: label.id,
+      name: label.name,
+    })
+  }
+  return labels
+}
+
+const normalizeSearchCard = (item: unknown): TrelloSearchResult | undefined => {
+  if (
+    !isRecord(item) ||
+    item.closed === true ||
+    typeof item.id !== 'string' ||
+    !cardIdPattern.test(item.id) ||
+    typeof item.name !== 'string'
+  )
+    return undefined
+  const board = isRecord(item.board) ? item.board : undefined
+  const list = isRecord(item.list) ? item.list : undefined
+  const directBoardId = item.idBoard
+  const nestedBoardId = board?.id
+  let boardId: string | undefined
+  if (typeof directBoardId === 'string' && boardIdPattern.test(directBoardId))
+    boardId = directBoardId
+  else if (
+    typeof nestedBoardId === 'string' &&
+    boardIdPattern.test(nestedBoardId)
+  )
+    boardId = nestedBoardId
+  if (!boardId) return undefined
+  return {
+    boardId,
+    boardName: typeof board?.name === 'string' ? board.name : '',
+    id: item.id,
+    kind: 'card',
+    ...(typeof list?.name === 'string' && { listName: list.name }),
+    name: item.name,
+  }
 }
 
 const coverImagePathPattern =
@@ -573,7 +605,7 @@ export const createTrelloClient = (
       if (response?.headers.get(boardCredentialHeader) !== entry.credential)
         return undefined
       const data: unknown = await response.json()
-      if (!Array.isArray(data) || signal.aborted || revision !== pickerRevision)
+      if (revision !== pickerRevision || signal.aborted || !Array.isArray(data))
         return undefined
       const boards = data.map(normalizeCachedBoard)
       return boards.every((board) => board !== undefined) ? boards : undefined
@@ -596,10 +628,17 @@ export const createTrelloClient = (
   const callResponse = async (
     path: string,
     signal: Readonly<AbortSignal>,
-    method = 'GET',
-    body?: unknown,
-    mapError: (status: number) => BoardError = boardError,
-    configOverride?: Readonly<BackendConfiguration>,
+    {
+      body,
+      configOverride,
+      mapError = boardError,
+      method = 'GET',
+    }: Readonly<{
+      body?: unknown
+      configOverride?: Readonly<BackendConfiguration> | undefined
+      mapError?: (status: number) => BoardError
+      method?: string
+    }> = {},
   ): Promise<{ response: Response; baseUrl: string; accessToken: string }> => {
     const config = configOverride ?? (await configuration())
     if (!config.baseUrl || !config.accessToken)
@@ -665,10 +704,7 @@ export const createTrelloClient = (
     const { response } = await callResponse(
       `attachment-image?${new URLSearchParams({ path })}`,
       signal,
-      'GET',
-      undefined,
-      boardError,
-      config,
+      { configOverride: config },
     )
     return response
   }
@@ -687,18 +723,18 @@ export const createTrelloClient = (
         throw new TrelloError(boardError(0))
       if (
         !covers &&
-        (!data.configured || !data.connected) &&
+        revision === pickerRevision &&
         !signal.aborted &&
-        revision === pickerRevision
+        (!data.configured || !data.connected)
       )
         await Promise.all([clearPickerCache(), clearSnapshots()])
       return { configured: data.configured, connected: data.connected }
     } catch (error) {
       if (
         !covers &&
-        isBoardPickerAccessError(error) &&
+        revision === pickerRevision &&
         !signal.aborted &&
-        revision === pickerRevision
+        isBoardPickerAccessError(error)
       )
         await Promise.all([clearPickerCache(), clearSnapshots()])
       throw error
@@ -708,14 +744,7 @@ export const createTrelloClient = (
     signal: Readonly<AbortSignal>,
     config?: Readonly<BackendConfiguration>,
   ): Promise<string> => {
-    const { data } = await call(
-      'token',
-      signal,
-      'GET',
-      undefined,
-      boardError,
-      config,
-    )
+    const { data } = await call('token', signal, { configOverride: config })
     if (!isRecord(data) || typeof data.accessToken !== 'string')
       throw new TrelloError(boardError(0))
     return data.accessToken
@@ -723,13 +752,14 @@ export const createTrelloClient = (
   const trelloRequest = async (
     path: string,
     signal: Readonly<AbortSignal>,
-    accessToken?: string,
     {
+      accessToken,
       body,
       cache,
       mapError = boardError,
       method,
     }: Readonly<{
+      accessToken?: string
       body?: Readonly<FormData>
       cache?: RequestCache
       method?: 'GET' | 'POST' | 'PUT'
@@ -759,8 +789,7 @@ export const createTrelloClient = (
     const { baseUrl, data } = await call(
       covers ? 'covers/connect' : 'connect',
       signal,
-      'POST',
-      returnTarget && { returnTarget },
+      { body: returnTarget && { returnTarget }, method: 'POST' },
     )
     const url =
       isRecord(data) && typeof data.url === 'string'
@@ -777,7 +806,7 @@ export const createTrelloClient = (
     return url.href
   }
   const disconnect = async (signal: Readonly<AbortSignal>): Promise<void> => {
-    await call('disconnect', signal, 'POST')
+    await call('disconnect', signal, { method: 'POST' })
     cacheRevision++
     try {
       await Promise.all([
@@ -876,7 +905,7 @@ export const createTrelloClient = (
     try {
       const config = await configuration()
       const entry = await snapshotEntry(config, parseBoardId(input))
-      if (!entry || signal.aborted || revision !== snapshotRevision)
+      if (!entry || revision !== snapshotRevision || signal.aborted)
         return undefined
       const response = await readCardCache(entry.cache, entry.key)
       if (response?.headers.get(boardCredentialHeader) !== entry.credential)
@@ -887,7 +916,7 @@ export const createTrelloClient = (
         signal,
         true,
       )
-      if (!signal.aborted && revision === snapshotRevision) return board
+      if (revision === snapshotRevision && !signal.aborted) return board
     } catch {
       // Misses, unreadable snapshots and unavailable storage use the network.
     }
@@ -904,14 +933,11 @@ export const createTrelloClient = (
       const { accessToken, baseUrl, data } = await call(
         `boards/${id}?covers=lazy`,
         signal,
-        'GET',
-        undefined,
-        boardError,
-        config,
+        { configOverride: config },
       )
       const board = await normalizeBoard(data, baseUrl, signal)
       const entry = await snapshotEntry({ ...config, accessToken }, id)
-      if (entry && !signal.aborted && revision === snapshotRevision) {
+      if (entry && revision === snapshotRevision && !signal.aborted) {
         await writeCardCache(
           entry.cache,
           entry.key,
@@ -1007,10 +1033,10 @@ export const createTrelloClient = (
         } catch {
           return
         }
-        if (!signal.aborted && revision === cacheRevision) onCached(details)
+        if (revision === cacheRevision && !signal.aborted) onCached(details)
       }
       const [result] = await Promise.allSettled([
-        trelloRequest(path, signal, token, { cache: 'no-store' }),
+        trelloRequest(path, signal, { accessToken: token, cache: 'no-store' }),
         readCachedDetails(),
       ])
       signal.throwIfAborted()
@@ -1018,7 +1044,7 @@ export const createTrelloClient = (
       const data = result.value
       const details = normalizeDetails(data)
       const { cache, key } = await entry
-      if (key && !signal.aborted && revision === cacheRevision) {
+      if (key && revision === cacheRevision && !signal.aborted) {
         await writeCardCache(cache, key, Response.json(data))
       }
       const prepared = await prepareDetails(details)
@@ -1050,8 +1076,8 @@ export const createTrelloClient = (
     const data = await trelloRequest(
       `cards/${id}/attachments?setCover=false`,
       signal,
-      token,
       {
+        accessToken: token,
         body,
         mapError: (status) => {
           if (status === 400 || status === 413) {
@@ -1090,7 +1116,6 @@ export const createTrelloClient = (
     const data = await trelloRequest(
       `cards/${id}/actions/comments?${new URLSearchParams({ text })}`,
       signal,
-      undefined,
       {
         mapError: (status) => {
           if (status === 400 || status === 414) {
@@ -1113,7 +1138,7 @@ export const createTrelloClient = (
     )
     await invalidateCard(id)
     const activity = normalizeActivity(data)
-    if (isRecord(data) && data.type === 'commentCard' && activity)
+    if (activity && isRecord(data) && data.type === 'commentCard')
       return activity
     throw new TrelloError({
       code: 'TRELLO_INVALID_RESPONSE',
@@ -1135,13 +1160,11 @@ export const createTrelloClient = (
       })
     }
     try {
-      const { data } = await call(
-        `cards/${id}`,
-        signal,
-        'PUT',
-        { desc, name },
-        cardUpdateError,
-      )
+      const { data } = await call(`cards/${id}`, signal, {
+        body: { desc, name },
+        mapError: cardUpdateError,
+        method: 'PUT',
+      })
       const updatedCard = isRecord(data) ? normalizeCard(data) : undefined
       if (
         !updatedCard ||
@@ -1175,7 +1198,7 @@ export const createTrelloClient = (
           filter: 'open',
         })}`,
         signal,
-        token,
+        { accessToken: token },
       )
       if (
         !Array.isArray(data) ||
@@ -1203,7 +1226,7 @@ export const createTrelloClient = (
       )
       signal.throwIfAborted()
       const entry = await pickerCacheEntry(config)
-      if (entry && !signal.aborted && revision === pickerRevision) {
+      if (entry && revision === pickerRevision && !signal.aborted) {
         await writeCardCache(
           entry.cache,
           entry.key,
@@ -1258,49 +1281,17 @@ export const createTrelloClient = (
           message:
             'Trello returned unreadable search results. Try again shortly.',
         })
-      const boardResults: TrelloSearchResult[] = data.boards.flatMap((item) => {
+      const results: TrelloSearchResult[] = []
+      for (const item of data.boards) {
         const board = normalizeBoardSummary(item)
-        return board
-          ? [{ id: board.id, kind: 'board' as const, name: board.name }]
-          : []
-      })
-      const cardResults: TrelloSearchResult[] = data.cards.flatMap((item) => {
-        if (
-          !isRecord(item) ||
-          item.closed === true ||
-          typeof item.id !== 'string' ||
-          !cardIdPattern.test(item.id) ||
-          typeof item.name !== 'string'
-        )
-          return []
-        const board = isRecord(item.board) ? item.board : undefined
-        const list = isRecord(item.list) ? item.list : undefined
-        const directBoardId = item.idBoard
-        const nestedBoardId = board?.id
-        let boardId: string | undefined
-        if (
-          typeof directBoardId === 'string' &&
-          boardIdPattern.test(directBoardId)
-        )
-          boardId = directBoardId
-        else if (
-          typeof nestedBoardId === 'string' &&
-          boardIdPattern.test(nestedBoardId)
-        )
-          boardId = nestedBoardId
-        if (!boardId) return []
-        return [
-          {
-            boardId,
-            boardName: typeof board?.name === 'string' ? board.name : '',
-            id: item.id,
-            kind: 'card' as const,
-            ...(typeof list?.name === 'string' && { listName: list.name }),
-            name: item.name,
-          },
-        ]
-      })
-      return [...boardResults, ...cardResults]
+        if (board)
+          results.push({ id: board.id, kind: 'board', name: board.name })
+      }
+      for (const item of data.cards) {
+        const card = normalizeSearchCard(item)
+        if (card) results.push(card)
+      }
+      return results
     } catch (error) {
       if (signal.aborted || error instanceof TrelloError) throw error
       throw new TrelloError({
@@ -1316,9 +1307,9 @@ export const createTrelloClient = (
     signal: Readonly<AbortSignal>,
   ): Promise<TrelloCard> => {
     try {
-      const { data } = await call('cards', signal, 'POST', {
-        idList,
-        name: name.trim(),
+      const { data } = await call('cards', signal, {
+        body: { idList, name: name.trim() },
+        method: 'POST',
       })
       await clearSnapshots()
       const card = normalizeCard(data)
@@ -1360,7 +1351,6 @@ export const createTrelloClient = (
     const data = await trelloRequest(
       `cards/${id}?closed=true&fields=closed`,
       signal,
-      undefined,
       {
         mapError: (status) =>
           status === 404
@@ -1393,7 +1383,7 @@ export const createTrelloClient = (
           'This card or list could not be identified. Refresh the board.',
       })
     }
-    await call(`cards/${cardId}/list/${listId}`, signal, 'PUT')
+    await call(`cards/${cardId}/list/${listId}`, signal, { method: 'PUT' })
     await invalidateCard(cardId)
   }
   return {

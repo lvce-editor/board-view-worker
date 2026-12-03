@@ -234,9 +234,11 @@ const renderBoardSearch = (state: BoardState): Dom.Node => {
     board.name.toLocaleLowerCase().includes(query),
   )
   const showEmpty = searchResults.length === 0 && !searchLoading && !searchError
-  const emptyContent = matchingBoards
-    ? [renderBoardTiles(state)]
-    : [Dom.div('BoardSearchEmpty', [Dom.textNode('No boards or cards found')])]
+  const emptyContent = [
+    matchingBoards
+      ? renderBoardTiles(state)
+      : Dom.div('BoardSearchEmpty', [Dom.textNode('No boards or cards found')]),
+  ]
   const renderSearchResult = (result: TrelloSearchResult): Dom.Node => {
     const isBoard = result.kind === 'board'
     const boardName =
@@ -351,7 +353,7 @@ const renderBoardSearch = (state: BoardState): Dom.Node => {
 
 const connectionHelp = (state: BoardState): string => {
   const { boards, error } = state
-  if (boards.length === 0 && !error)
+  if (!error && boards.length === 0)
     return 'No open boards found. Create a board in Trello, then refresh this list.'
   return 'Trello is connected. Choose a board to open it.'
 }
@@ -424,7 +426,7 @@ const renderSetup = (state: BoardState): Dom.Node => {
             ),
           ]),
           ...renderConnection(state),
-          ...(rememberedIds.length > 0 && !searchQuery
+          ...(!searchQuery && rememberedIds.length > 0
             ? [
                 Dom.div('BoardRemembered', [
                   Dom.heading(3, 'BoardRememberedTitle', 'Remembered boards'),

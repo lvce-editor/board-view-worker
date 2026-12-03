@@ -46,10 +46,12 @@ const indexList = (cards: readonly CardRow[]): CardList => {
   let offset = 0
   for (const [index, { card, titleHeight }] of cards.entries()) {
     indices.set(card.id, index)
-    if (titleHeight !== undefined) {
-      offset += getCardHeight(card, titleHeight) + cardGap
-      offsets.push(offset)
+    if (titleHeight === undefined) {
+      continue
     }
+
+    offset += getCardHeight(card, titleHeight) + cardGap
+    offsets.push(offset)
   }
   return {
     cards,

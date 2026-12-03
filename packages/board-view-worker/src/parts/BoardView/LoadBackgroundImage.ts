@@ -13,8 +13,8 @@ export const loadBackgroundImage = async (
     })
     const mime = response.headers.get('content-type')?.split(';', 1)[0]
     if (
-      !response.ok ||
       !mime ||
+      !response.ok ||
       (mime !== 'application/octet-stream' &&
         !imageContentTypePattern.test(mime))
     )
