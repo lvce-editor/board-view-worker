@@ -165,11 +165,34 @@ config.initialLayout = {
   sideBarView: 'chat2.views.board',
   sideBarVisible: true,
 }
-const boardHtml = html.replace(
-  configPattern,
-  (_, start: string, _content: string, end: string) =>
-    `${start}\n${JSON.stringify(config, null, 2)}\n${end}`,
+const startupFile = 'board-startup.js'
+await cp(
+  new URL(`./${startupFile}`, import.meta.url),
+  path.join(root, 'dist', commitHash, startupFile),
 )
+
+const boardHtml = html
+  .replace('<html ', '<html data-board-starting ')
+  .replace(
+    configPattern,
+    (_, start: string, _content: string, end: string) =>
+      `${start}\n${JSON.stringify(config, null, 2)}\n${end}`,
+  )
+  .replace(
+    '</head>',
+    `  <style>
+      html[data-board-starting] {
+        background: #fff;
+        color-scheme: light;
+      }
+
+      html[data-board-starting] .Workbench {
+        visibility: hidden;
+      }
+    </style>
+    <script defer src="${config.assetDir}/${startupFile}"></script>
+  </head>`,
+  )
 for (const route of ['boards', 'board']) {
   const boardPath = path.join(root, 'dist', route)
   await mkdir(boardPath, { recursive: true })
