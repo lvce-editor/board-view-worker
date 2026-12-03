@@ -529,6 +529,13 @@ export const testBoardSelection = async (
   })
   try {
     const page = await context.newPage()
+    const session = await context.newCDPSession(page)
+    const lazyImageIssues: string[] = []
+    await session.send('Audits.enable')
+    session.on('Audits.issueAdded', ({ issue }) => {
+      const details = issue.details.lazyLoadImageIssueDetails
+      if (details) lazyImageIssues.push(details.url)
+    })
     page.on('pageerror', (error) =>
       console.error('Board page error:', error.message),
     )
@@ -1708,7 +1715,9 @@ export const testBoardSelection = async (
       .locator('.BoardActivityText')
       .getByRole('img', { name: commentAttachment.name })
     await commentImage.waitFor()
+    assert.equal(await commentImage.getAttribute('loading'), 'lazy')
     await waitForImage('.BoardActivityText img[alt="comment.png"]')
+    assert.deepEqual(lazyImageIssues, [], 'Lazy images have reserved space')
     assert.deepEqual(commentRequests, [
       commentText,
       commentText,
