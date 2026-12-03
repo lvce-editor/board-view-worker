@@ -27,11 +27,10 @@ const configuration = async (): Promise<BackendConfiguration> => ({
   responseMethod: 'websocket',
 })
 const loadBoard = (
-  id: string,
   signal: Readonly<AbortSignal>,
   request: typeof fetch,
 ): Promise<TrelloBoard> =>
-  createTrelloClient(configuration, request).load(id, signal)
+  createTrelloClient(configuration, request).load('5k8NLHLh', signal)
 
 const requestWith = (data: unknown, status = 200): typeof fetch =>
   jest.fn<typeof fetch>().mockResolvedValue(Response.json(data, { status }))
@@ -104,11 +103,7 @@ test('loads board cards and cover links through the authenticated backend', asyn
       },
     }),
   ])
-  const result = await loadBoard(
-    '5k8NLHLh',
-    new AbortController().signal,
-    request,
-  )
+  const result = await loadBoard(new AbortController().signal, request)
   expect(result).toMatchObject({
     backgroundColor: '#ff58b0',
     backgroundGradient: 'linear-gradient(135deg, #a82be0, #ff58b0)',
@@ -214,7 +209,7 @@ for (const [status, code] of [
       Response.json({ code, error: 'secret upstream body' }, { status }),
     ])
     await expect(
-      loadBoard('5k8NLHLh', new AbortController().signal, request),
+      loadBoard(new AbortController().signal, request),
     ).rejects.toMatchObject({
       details: { code, message: expect.not.stringContaining('secret') },
     })
@@ -226,19 +221,19 @@ test('handles transport failures, invalid JSON and malformed board data', async 
   const offline = jest
     .fn<typeof fetch>()
     .mockRejectedValue(new Error('secret upstream URL'))
-  await expect(loadBoard('5k8NLHLh', signal, offline)).rejects.toMatchObject({
+  await expect(loadBoard(signal, offline)).rejects.toMatchObject({
     details: { code: 'TRELLO_REQUEST_FAILED' },
   })
   const malformedBoardRequest = requestWith({ ...board, lists: null })
-  await expect(
-    loadBoard('5k8NLHLh', signal, malformedBoardRequest),
-  ).rejects.toMatchObject({ details: { code: 'TRELLO_INVALID_RESPONSE' } })
+  await expect(loadBoard(signal, malformedBoardRequest)).rejects.toMatchObject({
+    details: { code: 'TRELLO_INVALID_RESPONSE' },
+  })
   const invalidJson = jest
     .fn<typeof fetch>()
     .mockResolvedValue(new Response('not json'))
-  await expect(
-    loadBoard('5k8NLHLh', signal, invalidJson),
-  ).rejects.toMatchObject({ details: { code: 'TRELLO_REQUEST_FAILED' } })
+  await expect(loadBoard(signal, invalidJson)).rejects.toMatchObject({
+    details: { code: 'TRELLO_REQUEST_FAILED' },
+  })
 })
 
 test('passes cancellation to the authenticated backend board request', async () => {
@@ -249,7 +244,7 @@ test('passes cancellation to the authenticated backend board request', async () 
     return board
   })
   const request = requestSequence([boardResponse])
-  await loadBoard('5k8NLHLh', controller.signal, request)
+  await loadBoard(controller.signal, request)
   expect(request.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal)
   expect(request.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
   expect(request).toHaveBeenCalledTimes(1)
@@ -442,7 +437,6 @@ test('discovers board names and background preferences directly from Trello', as
 
 test('keeps cards usable when the backend has no cover preview', async () => {
   const result = await loadBoard(
-    '5k8NLHLh',
     new AbortController().signal,
     requestWith({
       ...board,
@@ -500,7 +494,6 @@ test('normalizes comment and attachment badges without rejecting older boards', 
     pos: index,
   }))
   const result = await loadBoard(
-    '5k8NLHLh',
     new AbortController().signal,
     requestWith({ ...board, cards }),
   )
@@ -797,11 +790,7 @@ test('embeds a Trello JPEG without a file extension and leaves the favicon photo
       headers: { 'Content-Type': 'application/octet-stream' },
     }),
   ])
-  const result = await loadBoard(
-    '5k8NLHLh',
-    new AbortController().signal,
-    request,
-  )
+  const result = await loadBoard(new AbortController().signal, request)
   expect(request).toHaveBeenCalledTimes(2)
   expect(request.mock.calls[1]?.[0]).toBe(backgroundImage)
   expect(result.backgroundImage).toBe('data:image/jpeg;base64,/9j/')

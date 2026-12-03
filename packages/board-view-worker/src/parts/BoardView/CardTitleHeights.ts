@@ -109,10 +109,12 @@ const fillHeights = async (
           (isMeasuredHeight(saved) ? saved : await measureTitle(title, execute))
         if (height === undefined) return
         heights.set(title, height)
-        if (key) {
-          updated.set(key, height)
-          if (height !== saved) cacheMiss = true
+        if (!key) {
+          return
         }
+
+        updated.set(key, height)
+        if (height !== saved) cacheMiss = true
       }),
     )
   }
