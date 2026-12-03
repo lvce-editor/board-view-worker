@@ -11,6 +11,33 @@ export const testBoardRoutes = async (
       const page = await context.newPage()
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(error.message))
+      await page.addInitScript(() => {
+        const observer = new MutationObserver(() => {
+          const workbench = document.querySelector('.Workbench')
+          if (!workbench) return
+          if (
+            workbench.matches('.AiNativeLayout') &&
+            workbench.querySelector('.BoardView')
+          ) {
+            observer.disconnect()
+            return
+          }
+          if (
+            getComputedStyle(workbench).visibility === 'visible' ||
+            getComputedStyle(document.documentElement).backgroundColor !==
+              'rgb(255, 255, 255)'
+          ) {
+            performance.mark('incorrect-board-startup')
+            observer.disconnect()
+          }
+        })
+        observer.observe(document, {
+          attributeFilter: ['class'],
+          attributes: true,
+          childList: true,
+          subtree: true,
+        })
+      })
       await page.goto(`${baseUrl}${route}`)
       const { preloadWorkers } = JSON.parse(
         await page.locator('script#Config').innerHTML(),
@@ -24,7 +51,16 @@ export const testBoardRoutes = async (
         [],
         `${route} should omit the status bar and icon theme workers from preloads`,
       )
-      await page.locator('.BoardProviderGrid').waitFor()
+      await page
+        .locator('.Workbench.AiNativeLayout .BoardProviderGrid')
+        .waitFor()
+      assert.equal(
+        await page.evaluate(
+          () => performance.getEntriesByName('incorrect-board-startup').length,
+        ),
+        0,
+        `${route} should show a white placeholder until Boards is ready`,
+      )
       const heading = page.getByRole('heading', { level: 1, name: 'Boards' })
       const header = page.locator('.BoardToolbar').filter({ has: heading })
       assert.equal(
@@ -44,7 +80,16 @@ export const testBoardRoutes = async (
         `${route} provider controls should stay outside the drag region`,
       )
       await page.reload()
-      await page.locator('.BoardProviderGrid').waitFor()
+      await page
+        .locator('.Workbench.AiNativeLayout .BoardProviderGrid')
+        .waitFor()
+      assert.equal(
+        await page.evaluate(
+          () => performance.getEntriesByName('incorrect-board-startup').length,
+        ),
+        0,
+        `${route} should show a white placeholder until Boards is ready`,
+      )
       await page
         .locator('.BoardProviderGrid')
         .getByRole('button')
