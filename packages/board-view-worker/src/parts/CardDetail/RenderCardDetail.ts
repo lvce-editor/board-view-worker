@@ -1,13 +1,18 @@
-/* eslint-disable unicorn/max-nested-calls */
-
+import type { VirtualDomNode } from '@lvce-editor/virtual-dom-worker'
+import { AriaRoles } from '@lvce-editor/virtual-dom-worker'
 import {
   mergeClassNames,
   VirtualDomElements,
 } from '@lvce-editor/virtual-dom-worker'
 import type { CardAttachment, CardDetails } from '../BoardView/CardDetails.ts'
+/* eslint-disable unicorn/max-nested-calls */
 import type { TrelloCard, TrelloList } from '../BoardView/Trello.ts'
 import { parseHttpUrl } from '../BoardView/HttpUrl.ts'
+import * as EventHandlers from '../EventHandlers/EventHandlers.ts'
+import * as UiStrings from '../UiStrings/UiStrings.ts'
 import * as Dom from '../VirtualDom/VirtualDom.ts'
+
+const dialogRole = 'dialog'
 
 const primaryButtonClass = mergeClassNames('BoardButton', 'BoardPrimaryButton')
 const descriptionInputClass = mergeClassNames(
@@ -73,14 +78,15 @@ const renderActivityDate = (value: string, now: number): Dom.Node => {
   const label = unit
     ? relativeTime.format(Math.trunc(minutes / unit[1]), unit[0])
     : fallback
-  return Dom.node(
-    VirtualDomElements.Span,
+  return [
     {
+      childCount: 1,
       className: 'BoardActivityDate',
       title: Number.isNaN(minutes) ? value : date.toLocaleString(),
+      type: VirtualDomElements.Span,
     },
-    [Dom.textNode(label)],
-  )
+    ...Dom.textNode(label),
+  ]
 }
 
 const cardActionBlocksTextInput = (
@@ -98,21 +104,25 @@ const renderCommentComposer = (state: CardDetailState): Dom.Node => {
     savingCard,
   } = state
   return Dom.form('board-post-comment', 'BoardCommentComposer', [
-    Dom.node(VirtualDomElements.TextArea, {
-      ariaLabel: 'Write a comment',
-      className: commentInputClass,
-      disabled: Boolean(
-        postingComment || cardActionBlocksTextInput(cardAction),
-      ),
-      name: 'board-comment-text',
-      onInput: 'handleInput',
-      placeholder: 'Write a comment…',
-      value: commentDraft,
-    }),
-    Dom.node(
-      VirtualDomElements.Button,
+    [
+      {
+        ariaLabel: UiStrings.writeAComment,
+        childCount: 0,
+        className: commentInputClass,
+        disabled: Boolean(
+          postingComment || cardActionBlocksTextInput(cardAction),
+        ),
+        name: 'board-comment-text',
+        onInput: EventHandlers.handleInput,
+        placeholder: UiStrings.writeCommentPlaceholder,
+        type: VirtualDomElements.TextArea,
+        value: commentDraft,
+      },
+    ],
+    [
       {
         buttonType: 'submit',
+        childCount: 1,
         className: primaryButtonClass,
         disabled: Boolean(
           postingComment ||
@@ -122,17 +132,12 @@ const renderCommentComposer = (state: CardDetailState): Dom.Node => {
           detailsError ||
           !commentDraft.trim(),
         ),
+        type: VirtualDomElements.Button,
       },
-      [Dom.textNode(postingComment ? 'Posting…' : 'Post comment')],
-    ),
+      ...Dom.textNode(postingComment ? 'Posting…' : 'Post comment'),
+    ],
     ...(commentError
-      ? [
-          Dom.node(
-            VirtualDomElements.Div,
-            { className: 'BoardDialogError', role: 'alert' },
-            [Dom.textNode(commentError)],
-          ),
-        ]
+      ? [[boardDialogErrorNode, ...Dom.textNode(commentError)]]
       : []),
   ])
 }
@@ -170,13 +175,19 @@ const renderCommentMarkdown = (
     children.push(...renderCommentLinks(text.slice(start, match.index)))
     children.push(
       attachment.preview
-        ? Dom.node(VirtualDomElements.Img, {
-            alt,
-            className: 'BoardCommentImage',
-            loading: 'lazy',
-            src: attachment.preview.src,
-            style: attachment.preview.style,
-          })
+        ? [
+            {
+              alt,
+              childCount: 0,
+              className: 'BoardCommentImage',
+              loading: 'lazy',
+              src: attachment.preview.src,
+              // Trello supplies the per-preview aspect ratio.
+              // eslint-disable-next-line virtual-dom/no-inline-style
+              style: attachment.preview.style,
+              type: VirtualDomElements.Img,
+            },
+          ]
         : Dom.link(attachment.url, alt, 'BoardAttachmentLink'),
     )
     start = match.index + markdown.length
@@ -185,9 +196,8 @@ const renderCommentMarkdown = (
   return children
 }
 
-const renderActivity = (state: CardDetailState): Dom.Node => {
+const renderActivity = (state: CardDetailState, now: number): Dom.Node => {
   const { details, detailsError } = state
-  const now = Date.now()
   const attachments = new Map(
     details?.attachments.map((attachment) => [
       attachment.url.replaceAll('(', '%28').replaceAll(')', '%29'),
@@ -201,47 +211,46 @@ const renderActivity = (state: CardDetailState): Dom.Node => {
           Dom.textNode('No comments or activity yet'),
         ]),
       ]
-  return Dom.node(
-    VirtualDomElements.Section,
-    {
-      ariaLabel: 'Comments and activity',
-      className: 'BoardDialogActivity',
-    },
-    [
-      Dom.heading(3, 'BoardDetailHeading', 'Comments and activity'),
-      ...(details ? [renderCommentComposer(state)] : []),
-      ...(detailsError
-        ? [
-            Dom.node(
-              VirtualDomElements.Div,
-              { className: 'BoardDetailsError', role: 'alert' },
-              [
-                Dom.textNode(detailsError),
-                Dom.button(
-                  'board-card-details-retry',
-                  'Try again',
-                  'BoardButton',
-                ),
-              ],
+  const children: readonly Dom.Node[] = [
+    Dom.heading(3, 'BoardDetailHeading', 'Comments and activity'),
+    ...(details ? [renderCommentComposer(state)] : []),
+    ...(detailsError
+      ? [
+          [
+            boardDetailsErrorNode,
+            ...Dom.textNode(detailsError),
+            ...Dom.button(
+              'board-card-details-retry',
+              'Try again',
+              'BoardButton',
             ),
-          ]
-        : []),
-      ...(details?.activities.length
-        ? details.activities.map((activity) =>
-            Dom.div('BoardActivity', [
-              Dom.div('BoardActivityAuthor', [Dom.textNode(activity.author)]),
-              Dom.div(
-                'BoardActivityText',
-                activity.isComment
-                  ? renderCommentMarkdown(activity.text, attachments)
-                  : [Dom.textNode(activity.text)],
-              ),
-              renderActivityDate(activity.date, now),
-            ]),
-          )
-        : emptyActivity),
-    ],
-  )
+          ],
+        ]
+      : []),
+    ...(details?.activities.length
+      ? details.activities.map((activity) =>
+          Dom.div('BoardActivity', [
+            Dom.div('BoardActivityAuthor', [Dom.textNode(activity.author)]),
+            Dom.div(
+              'BoardActivityText',
+              activity.isComment
+                ? renderCommentMarkdown(activity.text, attachments)
+                : [Dom.textNode(activity.text)],
+            ),
+            renderActivityDate(activity.date, now),
+          ]),
+        )
+      : emptyActivity),
+  ]
+  return [
+    {
+      ariaLabel: UiStrings.commentsAndActivity,
+      childCount: children.length,
+      className: 'BoardDialogActivity',
+      type: VirtualDomElements.Section,
+    },
+    ...children.flat(),
+  ]
 }
 
 const renderDescriptionPreview = (state: CardDetailState): Dom.Node => {
@@ -263,18 +272,21 @@ const renderDescriptionPreview = (state: CardDetailState): Dom.Node => {
   if (renderedDescriptionText === editDesc && renderedDescription)
     return renderedDescription.flatMap((node, index) => {
       if (node.type !== VirtualDomElements.Img) return [node]
-      return Dom.node(
-        VirtualDomElements.Button,
+      return [
         {
-          ariaLabel: `Preview ${node.alt || 'description image'}`,
+          ariaLabel: UiStrings.preview(node.alt || 'description image'),
           buttonType: 'button',
+          childCount: 1,
           className: 'BoardDescriptionImageTrigger',
           name: `board-description-image:${index}`,
-          onClick: 'handleClick',
+          onClick: EventHandlers.handleClick,
+          // Carry over the preview image's aspect ratio when wrapping it.
+          // eslint-disable-next-line virtual-dom/no-inline-style
           style: node.style,
+          type: VirtualDomElements.Button,
         },
-        [[{ ...node, style: '' }]],
-      )
+        { ...node, style: '' },
+      ]
     })
   if (descriptionRendering)
     return Dom.div('BoardDescriptionStatus', [
@@ -308,10 +320,10 @@ const renderCardList = (
   )
     ? lists
     : [{ id: card.idList, name: 'Unknown list' }, ...lists]
-  return Dom.node(
-    VirtualDomElements.Select,
+  return [
     {
-      ariaLabel: 'Card list',
+      ariaLabel: UiStrings.cardList,
+      childCount: options.length,
       className: cardListClass,
       disabled: Boolean(
         cardAction ||
@@ -321,17 +333,20 @@ const renderCardList = (
         options.length < 2,
       ),
       name: 'board-card-list',
-      onInput: 'handleInput',
+      onInput: EventHandlers.handleInput,
+      type: VirtualDomElements.Select,
       value: listId,
     },
-    options.map(({ id, name }) =>
-      Dom.node(
-        VirtualDomElements.Option,
-        { selected: id === listId, value: id },
-        [Dom.textNode(name)],
-      ),
-    ),
-  )
+    ...options.flatMap(({ id, name }) => [
+      {
+        childCount: 1,
+        selected: id === listId,
+        type: VirtualDomElements.Option,
+        value: id,
+      },
+      ...Dom.textNode(name),
+    ]),
+  ]
 }
 
 const renderCardActions = (
@@ -348,6 +363,15 @@ const renderCardActions = (
   } = state
   const destinations = lists.filter(({ id }) => id !== card.idList)
   const moving = cardActionPanel === 'move'
+  const destinationButtons = moving
+    ? destinations.flatMap(({ id, name }) =>
+        Dom.button(
+          `board-card-move:${id}`,
+          name,
+          'BoardButton BoardCardDestination',
+        ),
+      )
+    : []
   return Dom.div('BoardOverflow', [
     Dom.button('board-card-actions', '', 'BoardButton BoardCardOptionsButton', {
       ariaExpanded: Boolean(cardActionPanel),
@@ -358,35 +382,26 @@ const renderCardActions = (
     }),
     ...(cardActionPanel
       ? [
-          Dom.node(
-            VirtualDomElements.Div,
+          [
             {
-              ariaLabel: 'Card actions',
+              ariaLabel: UiStrings.cardActions,
+              childCount: moving ? destinations.length + 3 : 3,
               className: cardActionMenuClass,
-              role: 'group',
+              role: AriaRoles.Group,
+              type: VirtualDomElements.Div,
             },
-            [
-              Dom.button('board-card-move', 'Move to list', 'BoardButton', {
-                ariaExpanded: moving,
-                disabled: destinations.length === 0,
-              }),
-              ...(moving
-                ? destinations.map(({ id, name }) =>
-                    Dom.button(
-                      `board-card-move:${id}`,
-                      name,
-                      'BoardButton BoardCardDestination',
-                    ),
-                  )
-                : []),
-              Dom.button(
-                'board-card-copy-link',
-                'Copy card link',
-                'BoardButton',
-              ),
-              Dom.button('board-card-archive', 'Archive card', 'BoardButton'),
-            ],
-          ),
+            ...Dom.button('board-card-move', 'Move to list', 'BoardButton', {
+              ariaExpanded: moving,
+              disabled: destinations.length === 0,
+            }),
+            ...destinationButtons,
+            ...Dom.button(
+              'board-card-copy-link',
+              'Copy card link',
+              'BoardButton',
+            ),
+            ...Dom.button('board-card-archive', 'Archive card', 'BoardButton'),
+          ],
         ]
       : []),
   ])
@@ -397,13 +412,7 @@ const renderCardActionFeedback = (
 ): readonly Dom.Node[] => {
   const { cardAction, cardActionError, cardActionMessage } = state
   if (cardActionError) {
-    return [
-      Dom.node(
-        VirtualDomElements.Div,
-        { className: 'BoardDialogError', role: 'alert' },
-        [Dom.textNode(cardActionError)],
-      ),
-    ]
+    return [[boardDialogErrorNode2, ...Dom.textNode(cardActionError)]]
   }
   const progress = {
     archive: 'Archiving…',
@@ -412,15 +421,7 @@ const renderCardActionFeedback = (
     upload: 'Uploading images…',
   }
   const message = cardActionMessage || (cardAction && progress[cardAction])
-  return message
-    ? [
-        Dom.node(
-          VirtualDomElements.Div,
-          { className: 'BoardActivityDate', role: 'status' },
-          [Dom.textNode(message)],
-        ),
-      ]
-    : []
+  return message ? [[boardActivityDateNode, ...Dom.textNode(message)]] : []
 }
 
 const renderAttachment = (
@@ -430,56 +431,51 @@ const renderAttachment = (
   Dom.div('BoardAttachment', [
     ...(attachment.preview
       ? [
-          Dom.node(
-            VirtualDomElements.Button,
+          [
             {
-              ariaLabel: `Preview ${attachment.name}`,
+              ariaLabel: UiStrings.preview(attachment.name),
               buttonType: 'button',
+              childCount: 1,
               className: 'BoardAttachmentImageTrigger',
               name: `board-attachment-image:${index}`,
-              onClick: 'handleClick',
+              onClick: EventHandlers.handleClick,
+              type: VirtualDomElements.Button,
             },
-            [
-              Dom.node(VirtualDomElements.Img, {
-                alt: '',
-                className: 'BoardAttachmentPreview',
-                src: attachment.preview.src,
-              }),
-            ],
-          ),
+            {
+              alt: '',
+              childCount: 0,
+              className: 'BoardAttachmentPreview',
+              src: attachment.preview.src,
+              type: VirtualDomElements.Img,
+            },
+          ],
         ]
       : []),
     Dom.link(attachment.url, attachment.name, 'BoardAttachmentLink'),
   ])
 
-const renderImagePreview = ({ name, src }: ImagePreview): Dom.Node =>
-  Dom.node(
-    VirtualDomElements.Div,
-    {
-      ariaLabel: 'Image preview',
-      ariaModal: true,
-      className: 'BoardImagePreviewOverlay',
-      onClick: 'handleDialogOverlayClick',
-      onKeyDown: 'handleDialogKeyDown',
-      role: 'dialog',
-    },
+const renderImagePreview = ({ name, src }: ImagePreview): Dom.Node => [
+  boardImagePreviewOverlayNode,
+  ...Dom.div('BoardImagePreviewFrame', [
+    Dom.button('board-image-preview-close', '', 'BoardDialogClose', {
+      ariaLabel: 'Close image preview',
+    }),
     [
-      Dom.div('BoardImagePreviewFrame', [
-        Dom.button('board-image-preview-close', '', 'BoardDialogClose', {
-          ariaLabel: 'Close image preview',
-        }),
-        Dom.node(VirtualDomElements.Img, {
-          alt: name,
-          className: 'BoardImagePreviewContent',
-          src,
-        }),
-        Dom.div('BoardImagePreviewCaption', [Dom.textNode(name)]),
-      ]),
+      {
+        alt: name,
+        childCount: 0,
+        className: 'BoardImagePreviewContent',
+        src,
+        type: VirtualDomElements.Img,
+      },
     ],
-  )
+    Dom.div('BoardImagePreviewCaption', [Dom.textNode(name)]),
+  ]),
+]
 
 export const renderCardDialog = (
   state: CardDetailState,
+  now: number,
 ): Dom.Node | undefined => {
   const {
     cardAction,
@@ -502,141 +498,199 @@ export const renderCardDialog = (
   const editingDisabled = detailsUnavailable || Boolean(cardAction)
   const inputsDisabled = cardActionBlocksTextInput(cardAction)
   const title = editName ?? editingCard.name
-  const cardDialog = Dom.node(
-    VirtualDomElements.Div,
+  const description: Dom.Node = editDescription
+    ? [
+        boardFieldNode,
+        ...Dom.textNode(UiStrings.markdownSource),
+        {
+          ariaLabel: UiStrings.markdownSource,
+          childCount: 0,
+          className: descriptionInputClass,
+          disabled: inputsDisabled,
+          name: 'edit-card-desc',
+          onInput: EventHandlers.handleInput,
+          type: VirtualDomElements.TextArea,
+          value: editDesc || '',
+        },
+      ]
+    : renderDescriptionPreview(state)
+  const attachments = details?.attachments.length
+    ? details.attachments.flatMap(renderAttachment)
+    : Dom.div('BoardDetailEmpty', [
+        Dom.textNode(
+          detailsError && !details
+            ? 'Attachments unavailable'
+            : 'No attachments',
+        ),
+      ])
+  const cardDialog = [
     {
       ariaHidden: Boolean(imagePreview),
-      ariaLabel: 'Card details',
+      ariaLabel: UiStrings.cardDetails,
       ariaModal: true,
+      childCount: 1,
       className: 'BoardDialogOverlay',
-      onClick: 'handleDialogOverlayClick',
-      onKeyDown: 'handleDialogKeyDown',
-      onPaste: 'handleCardPaste',
-      role: 'dialog',
+      onClick: EventHandlers.handleDialogOverlayClick,
+      onKeyDown: EventHandlers.handleDialogKeyDown,
+      onPaste: EventHandlers.handleCardPaste,
+      role: dialogRole,
       tabIndex: -1,
+      type: VirtualDomElements.Div,
     },
-    [
-      Dom.div('BoardDialog', [
-        Dom.div('BoardDialogHeader', [
-          renderCardList(state, editingCard),
-          Dom.div('BoardDialogControls', [
-            renderCardActions(state, editingCard),
-            Dom.button('board-card-cancel', '', 'BoardDialogClose', {
-              ariaLabel: 'Close card',
-              disabled: Boolean(postingComment || cardAction),
-            }),
-          ]),
-        ]),
-        Dom.div('BoardDialogBody', [
-          Dom.div('BoardDialogMain', [
-            // Keep the following form fields in place as feedback appears and disappears.
-            Dom.div('BoardCardActionFeedback', renderCardActionFeedback(state)),
-            Dom.node(
-              VirtualDomElements.H2,
-              { ariaLabel: title, className: 'BoardDialogTitle' },
-              [
-                Dom.node(VirtualDomElements.Input, {
-                  ariaLabel: 'Title',
-                  className: titleInputClass,
-                  disabled: detailsUnavailable || inputsDisabled,
-                  inputType: 'text',
-                  name: 'edit-card-name',
-                  onBlur: 'handleBlur',
-                  onInput: 'handleInput',
-                  value: title,
-                }),
-              ],
-            ),
-            Dom.node(
-              VirtualDomElements.Section,
-              {
-                ariaLabel: 'Description',
-                className: 'BoardDescriptionSection',
-              },
-              [
-                Dom.div('BoardDescriptionHeader', [
-                  Dom.heading(3, 'BoardDetailHeading', 'Description'),
-                  Dom.node(VirtualDomElements.Input, {
-                    ariaLabel: editDescription ? 'Preview' : 'Edit',
-                    className: 'BoardButton',
-                    ...(editingDisabled && { disabled: true }),
-                    inputType: 'button',
-                    name: 'board-description-edit',
-                    onClick: 'handleClick',
-                    value: editDescription ? 'Preview' : 'Edit',
-                  }),
-                ]),
-
-                editDescription
-                  ? Dom.node(
-                      VirtualDomElements.Label,
-                      { className: 'BoardField' },
-                      [
-                        Dom.textNode('Markdown source'),
-                        Dom.node(VirtualDomElements.TextArea, {
-                          ariaLabel: 'Markdown source',
-                          className: descriptionInputClass,
-                          disabled: inputsDisabled,
-                          name: 'edit-card-desc',
-                          onInput: 'handleInput',
-                          value: editDesc || '',
-                        }),
-                      ],
-                    )
-                  : renderDescriptionPreview(state),
-              ],
-            ),
-            Dom.node(
-              VirtualDomElements.Section,
-              { ariaLabel: 'Attachments', className: 'BoardAttachments' },
-              [
-                Dom.heading(3, 'BoardDetailHeading', 'Attachments'),
-                ...(details?.attachments.length
-                  ? details.attachments.map(renderAttachment)
-                  : [
-                      Dom.div('BoardDetailEmpty', [
-                        Dom.textNode(
-                          detailsError && !details
-                            ? 'Attachments unavailable'
-                            : 'No attachments',
-                        ),
-                      ]),
-                    ]),
-              ],
-            ),
-            ...(editError
-              ? [
-                  Dom.node(
-                    VirtualDomElements.Div,
-                    { className: 'BoardDialogError', role: 'alert' },
-                    [
-                      Dom.textNode(editError),
-                      Dom.button(
-                        'board-card-save-retry',
-                        'Try again',
-                        'BoardButton',
-                      ),
-                    ],
-                  ),
-                ]
-              : []),
-            ...(savingCard
-              ? [
-                  Dom.node(
-                    VirtualDomElements.Div,
-                    { className: 'BoardActivityDate', role: 'status' },
-                    [Dom.textNode('Saving…')],
-                  ),
-                ]
-              : []),
-          ]),
-          renderActivity(state),
+    ...Dom.div('BoardDialog', [
+      Dom.div('BoardDialogHeader', [
+        renderCardList(state, editingCard),
+        Dom.div('BoardDialogControls', [
+          renderCardActions(state, editingCard),
+          Dom.button('board-card-cancel', '', 'BoardDialogClose', {
+            ariaLabel: 'Close card',
+            disabled: Boolean(postingComment || cardAction),
+          }),
         ]),
       ]),
-    ],
-  )
+      Dom.div('BoardDialogBody', [
+        Dom.div('BoardDialogMain', [
+          // Keep the following form fields in place as feedback appears and disappears.
+          Dom.div('BoardCardActionFeedback', renderCardActionFeedback(state)),
+          [
+            {
+              ariaLabel: title,
+              childCount: 1,
+              className: 'BoardDialogTitle',
+              type: VirtualDomElements.H2,
+            },
+            {
+              ariaLabel: UiStrings.title,
+              childCount: 0,
+              className: titleInputClass,
+              disabled: detailsUnavailable || inputsDisabled,
+              inputType: 'text',
+              name: 'edit-card-name',
+              onBlur: EventHandlers.handleBlur,
+              onInput: EventHandlers.handleInput,
+              type: VirtualDomElements.Input,
+              value: title,
+            },
+          ],
+          [
+            boardDescriptionSectionNode,
+            ...Dom.div('BoardDescriptionHeader', [
+              Dom.heading(3, 'BoardDetailHeading', 'Description'),
+              [
+                {
+                  ariaLabel: editDescription ? 'Preview' : 'Edit',
+                  className: 'BoardButton',
+                  ...(editingDisabled && { disabled: true }),
+                  childCount: 0,
+                  inputType: 'button',
+                  name: 'board-description-edit',
+                  onClick: EventHandlers.handleClick,
+                  type: VirtualDomElements.Input,
+                  value: editDescription ? 'Preview' : 'Edit',
+                },
+              ],
+            ]),
+            ...description,
+          ],
+          [
+            {
+              ariaLabel: UiStrings.attachments,
+              childCount: 1 + (details?.attachments.length || 1),
+              className: 'BoardAttachments',
+              type: VirtualDomElements.Section,
+            },
+            ...Dom.heading(3, 'BoardDetailHeading', 'Attachments'),
+            ...attachments,
+          ],
+          ...(editError
+            ? [
+                [
+                  boardDialogErrorNode3,
+                  ...Dom.textNode(editError),
+                  ...Dom.button(
+                    'board-card-save-retry',
+                    'Try again',
+                    'BoardButton',
+                  ),
+                ],
+              ]
+            : []),
+          ...(savingCard
+            ? [[boardActivityDateNode2, ...Dom.textNode('Saving…')]]
+            : []),
+        ]),
+        renderActivity(state, now),
+      ]),
+    ]),
+  ]
   return Dom.div('BoardCardDialogs', [
     cardDialog,
     ...(imagePreview ? [renderImagePreview(imagePreview)] : []),
   ])
+}
+
+const boardDialogErrorNode: Readonly<VirtualDomNode> = {
+  childCount: 1,
+  className: 'BoardDialogError',
+  role: AriaRoles.Alert,
+  type: VirtualDomElements.Div,
+}
+
+const boardDetailsErrorNode: Readonly<VirtualDomNode> = {
+  childCount: 2,
+  className: 'BoardDetailsError',
+  role: AriaRoles.Alert,
+  type: VirtualDomElements.Div,
+}
+
+const boardDialogErrorNode2: Readonly<VirtualDomNode> = {
+  childCount: 1,
+  className: 'BoardDialogError',
+  role: AriaRoles.Alert,
+  type: VirtualDomElements.Div,
+}
+
+const boardActivityDateNode: Readonly<VirtualDomNode> = {
+  childCount: 1,
+  className: 'BoardActivityDate',
+  role: AriaRoles.Status,
+  type: VirtualDomElements.Div,
+}
+
+const boardImagePreviewOverlayNode: Readonly<VirtualDomNode> = {
+  ariaLabel: UiStrings.imagePreview,
+  ariaModal: true,
+  childCount: 1,
+  className: 'BoardImagePreviewOverlay',
+  onClick: EventHandlers.handleDialogOverlayClick,
+  onKeyDown: EventHandlers.handleDialogKeyDown,
+  role: dialogRole,
+  type: VirtualDomElements.Div,
+}
+
+const boardDescriptionSectionNode: Readonly<VirtualDomNode> = {
+  ariaLabel: UiStrings.description,
+  childCount: 2,
+  className: 'BoardDescriptionSection',
+  type: VirtualDomElements.Section,
+}
+
+const boardFieldNode: Readonly<VirtualDomNode> = {
+  childCount: 2,
+  className: 'BoardField',
+  type: VirtualDomElements.Label,
+}
+
+const boardDialogErrorNode3: Readonly<VirtualDomNode> = {
+  childCount: 2,
+  className: 'BoardDialogError',
+  role: AriaRoles.Alert,
+  type: VirtualDomElements.Div,
+}
+
+const boardActivityDateNode2: Readonly<VirtualDomNode> = {
+  childCount: 1,
+  className: 'BoardActivityDate',
+  role: AriaRoles.Status,
+  type: VirtualDomElements.Div,
 }

@@ -77,7 +77,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
         postingComment ||
         savingCard,
       ),
-      dialog: renderCardDialog(state),
+      dialog: renderCardDialog(state, Date.now()),
       focus,
       imagePreviewFocus,
       saving: Boolean(savingCard),

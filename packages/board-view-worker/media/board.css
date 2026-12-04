@@ -683,6 +683,10 @@
   outline: 2px solid var(--BoardFocus);
   outline-offset: 2px;
 }
+.BoardCardLoadingPlaceholder {
+  display: none;
+}
+
 .BoardCardLoading {
   position: fixed;
   z-index: 9;
