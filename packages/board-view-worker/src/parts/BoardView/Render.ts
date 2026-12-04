@@ -122,6 +122,7 @@ const renderComposer = (
         name: 'board-card-title',
         onBlur: EventHandlers.handleBlur,
         onInput: EventHandlers.handleCardTitleInput,
+        onKeyDown: EventHandlers.handleCardTitleKeyDown,
         placeholder: UiStrings.enterACardTitle,
         rows: 1,
         spellcheck: false,
