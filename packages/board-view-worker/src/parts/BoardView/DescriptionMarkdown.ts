@@ -24,12 +24,16 @@ const parseLinkToken = (
   if (!url || destination.includes(' ')) return undefined
   const label = text.slice(labelStart, labelEnd)
   const node = image
-    ? Dom.node(VirtualDomElements.Img, {
-        alt: label,
-        className: 'BoardDescriptionImage',
-        loading: 'lazy',
-        src: url,
-      })
+    ? [
+        {
+          alt: label,
+          childCount: 0,
+          className: 'BoardDescriptionImage',
+          loading: 'lazy',
+          src: url,
+          type: VirtualDomElements.Img,
+        },
+      ]
     : Dom.link(url, label, 'BoardDescriptionLink')
   return { endIndex: destinationEnd + 1, node }
 }
@@ -100,9 +104,10 @@ const parseFormattedToken = (
   const type = bold ? VirtualDomElements.Strong : VirtualDomElements.Code
   return {
     endIndex: endIndex + marker.length,
-    node: Dom.node(type, {}, [
-      Dom.textNode(text.slice(contentStart, endIndex)),
-    ]),
+    node: [
+      { childCount: 1, type: type },
+      ...Dom.textNode(text.slice(contentStart, endIndex)),
+    ],
   }
 }
 
@@ -158,29 +163,28 @@ export const renderDescriptionMarkdown = (text: string): Dom.Node => {
   let list: string[] = []
   const flushParagraph = (): void => {
     if (paragraph.length === 0) return
-    blocks.push(
-      Dom.node(
-        VirtualDomElements.P,
-        {},
-        paragraph.flatMap((line, index) => [
-          ...(index ? [Dom.textNode('\n')] : []),
-          ...renderInline(line),
-        ]),
-      ),
-    )
+    const inline = paragraph.flatMap((line, index) => [
+      ...(index ? [Dom.textNode('\n')] : []),
+      ...renderInline(line),
+    ])
+    blocks.push([
+      { childCount: inline.length, type: VirtualDomElements.P },
+      ...inline.flat(),
+    ])
     paragraph = []
   }
   const flushList = (): void => {
     if (list.length === 0) return
-    blocks.push(
-      Dom.node(
-        VirtualDomElements.Ul,
-        {},
-        list.map((item) =>
-          Dom.node(VirtualDomElements.Li, {}, renderInline(item)),
-        ),
-      ),
-    )
+    blocks.push([
+      { childCount: list.length, type: VirtualDomElements.Ul },
+      ...list.flatMap((item) => {
+        const inline = renderInline(item)
+        return [
+          { childCount: inline.length, type: VirtualDomElements.Li },
+          ...inline.flat(),
+        ]
+      }),
+    ])
     list = []
   }
   for (const line of text.split('\n')) {

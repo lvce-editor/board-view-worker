@@ -120,9 +120,15 @@ const renderRange = (
     (limit <= first || start >= last) &&
     pinned.every((index) => index < start || index >= limit)
   )
-    return Dom.node(VirtualDomElements.Div, {
-      style: `height:${offsets[limit] - offsets[Math.min(start, limit)]}px`,
-    })
+    return [
+      {
+        childCount: 0,
+        // The scroll window's spacer must match the measured card heights.
+        // eslint-disable-next-line virtual-dom/no-inline-style
+        style: `height:${offsets[limit] - offsets[Math.min(start, limit)]}px`,
+        type: VirtualDomElements.Div,
+      },
+    ]
   if (end - start === 1) {
     const { card, titleHeight } = list.cards[start]
     return renderCard(card, titleHeight)
