@@ -239,6 +239,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
   const runCardAction = async (
     action: NonNullable<CardDetailState['cardAction']>,
     perform: (card: TrelloCard) => Promise<void>,
+    movingToListId?: string,
   ): Promise<void> => {
     const {
       cardAction,
@@ -261,6 +262,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       cardActionError: undefined,
       cardActionMessage: undefined,
       cardActionPanel: undefined,
+      movingToListId,
     }
     notify()
     try {
@@ -285,7 +287,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       }
     } finally {
       if (!disposed) {
-        state = { ...state, cardAction: undefined }
+        state = { ...state, cardAction: undefined, movingToListId: undefined }
         if (action !== 'upload')
           focus = { ...focus, focusCardActions: !focus.focusCardActions }
         notify()
@@ -355,18 +357,22 @@ export const createCardDetail: ConnectCardDetail = (host) => {
         state = { ...state, cardActionMessage: 'Card link copied.' }
     })
   const changeCardPlacement = (listId?: string): Promise<void> =>
-    runCardAction(listId ? 'move' : 'archive', async () => {
-      const saved = await saveCard()
-      if (disposed || !saved) return
-      if (listId) await host.moveCard(listId)
-      else await host.archiveCard()
-      const { editingCard } = state
-      if (disposed || !editingCard) return
-      host.applyChange(listId ? { idList: listId } : null)
-      if (listId)
-        state = { ...state, editingCard: { ...editingCard, idList: listId } }
-      else host.close(true)
-    })
+    runCardAction(
+      listId ? 'move' : 'archive',
+      async () => {
+        const saved = await saveCard()
+        if (disposed || !saved) return
+        if (listId) await host.moveCard(listId)
+        else await host.archiveCard()
+        const { editingCard } = state
+        if (disposed || !editingCard) return
+        host.applyChange(listId ? { idList: listId } : null)
+        if (listId)
+          state = { ...state, editingCard: { ...editingCard, idList: listId } }
+        else host.close(true)
+      },
+      listId,
+    )
   const moveCardToList = async (listId: string): Promise<void> => {
     const { editingCard, lists } = state
     if (
@@ -635,28 +641,40 @@ export const createCardDetail: ConnectCardDetail = (host) => {
         break
     }
   }
-  const handleEvent = ({ name, type, value }: Readonly<ViewEvent>): void => {
-    const { imagePreview, postingComment } = state
-    if (imagePreview) {
-      if (name === 'board-image-preview-close') closeImagePreview()
-      return
-    }
-    if (type === 'input' && typeof value === 'string') {
-      if (name === 'board-comment-text' && !postingComment)
-        state = { ...state, commentDraft: value, commentError: undefined }
-      else if (name === 'edit-card-desc') {
+  const handleInput = (name: string | undefined, value: string): void => {
+    const { postingComment } = state
+    switch (name) {
+      case 'board-card-list':
+        void moveCardToList(value)
+        break
+      case 'board-comment-text':
+        if (!postingComment)
+          state = { ...state, commentDraft: value, commentError: undefined }
+        break
+      case 'edit-card-desc':
         descriptionGeneration++
         pendingDescriptionKey = undefined
         state = { ...state, editDesc: value, editError: undefined }
-      } else if (name === 'edit-card-name') {
+        break
+      case 'edit-card-name':
         state = {
           ...state,
           editError: undefined,
           editingTitle: true,
           editName: value,
         }
-      }
+        break
+      case undefined:
+        break
     }
+  }
+  const handleEvent = ({ name, type, value }: Readonly<ViewEvent>): void => {
+    const { imagePreview } = state
+    if (imagePreview) {
+      if (name === 'board-image-preview-close') closeImagePreview()
+      return
+    }
+    if (type === 'input' && typeof value === 'string') handleInput(name, value)
     if (type === 'blur' && name === 'edit-card-name') finishTitleEdit()
     if (type === 'submit' && name === 'board-post-comment') void postComment()
     if (type === 'click') handleClick(name)
