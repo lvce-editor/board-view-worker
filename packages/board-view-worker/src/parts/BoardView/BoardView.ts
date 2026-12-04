@@ -167,6 +167,11 @@ interface BoardViewInstance extends VirtualDomViewInstance, BoardDragHandlers {
     inputType: unknown,
     isComposing: unknown,
   ) => void
+  readonly handleCardTitleKeyDown: (
+    key: unknown,
+    ctrlKey: unknown,
+    isComposing: unknown,
+  ) => void
   readonly handleDialogKeyDown: (
     key: unknown,
     targetName?: unknown,
@@ -1933,6 +1938,10 @@ export const createInstance = async (
       if (inputType === 'insertLineBreak' && isComposing !== true)
         void submitCardTitle(cardDraft.title)
     },
+    handleCardTitleKeyDown(key, ctrlKey, isComposing): void {
+      if (key === 'Enter' && ctrlKey === true && isComposing !== true)
+        void createCard()
+    },
     handleDialogKeyDown(
       key: unknown,
       targetName?: unknown,
@@ -2154,6 +2163,15 @@ export const view: View<VirtualDomViewInstance> = {
         'handleCardTitleInput',
         'event.target.value',
         'event.inputType',
+        'event.isComposing',
+      ],
+    },
+    {
+      name: 'handleCardTitleKeyDown',
+      params: [
+        'handleCardTitleKeyDown',
+        'event.key',
+        'event.ctrlKey',
         'event.isComposing',
       ],
     },

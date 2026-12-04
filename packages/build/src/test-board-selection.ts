@@ -2202,9 +2202,9 @@ export const testBoardSelection = async (
       1,
       'Reconnecting does not submit the draft',
     )
-    await add.click()
+    await title.press('Control+Enter')
     const addedCard = longCards.getByRole('button', { name: draft })
-    await addedCard.and(page.locator(':focus')).waitFor()
+    await addedCard.and(page.locator(':focus')).waitFor({ timeout: 5000 })
     assert.ok((await longCards.locator('.BoardCard').count()) < 20)
     await page.waitForFunction(
       () => {
