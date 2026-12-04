@@ -760,12 +760,9 @@
 .BoardCardActionMenu .BoardCardDestination {
   padding-inline-start: 22px;
 }
-.BoardCardStatus {
+.BoardCardList {
   min-width: 0;
-  padding: 6px 10px;
-  border-radius: 4px;
-  background: var(--BoardBackground);
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
 }
 .BoardDialogClose {
   position: relative;

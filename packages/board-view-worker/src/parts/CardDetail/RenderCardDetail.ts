@@ -25,6 +25,7 @@ const cardActionMenuClass = mergeClassNames(
   'BoardCardActionMenu',
 )
 const commentInputClass = mergeClassNames('BoardInput', 'BoardCommentInput')
+const cardListClass = mergeClassNames('BoardButton', 'BoardCardList')
 
 export interface ImagePreview {
   readonly name: string
@@ -52,6 +53,7 @@ export interface CardDetailState {
   readonly editName?: string
   readonly imagePreview?: ImagePreview | undefined
   readonly lists: readonly TrelloList[]
+  readonly movingToListId?: string | undefined
   readonly postingComment?: boolean
   readonly renderedDescription?: Dom.Node | undefined
   readonly renderedDescriptionText?: string | undefined
@@ -300,6 +302,53 @@ const renderDescriptionPreview = (state: CardDetailState): Dom.Node => {
   ])
 }
 
+const renderCardList = (
+  state: Readonly<CardDetailState>,
+  card: Readonly<TrelloCard>,
+): Dom.Node => {
+  const {
+    cardAction,
+    detailsLoading,
+    lists,
+    movingToListId,
+    postingComment,
+    savingCard,
+  } = state
+  const listId = movingToListId ?? card.idList
+  const options: readonly Pick<TrelloList, 'id' | 'name'>[] = lists.some(
+    ({ id }) => id === card.idList,
+  )
+    ? lists
+    : [{ id: card.idList, name: 'Unknown list' }, ...lists]
+  return [
+    {
+      ariaLabel: UiStrings.cardList,
+      childCount: options.length,
+      className: cardListClass,
+      disabled: Boolean(
+        cardAction ||
+        detailsLoading ||
+        postingComment ||
+        savingCard ||
+        options.length < 2,
+      ),
+      name: 'board-card-list',
+      onInput: EventHandlers.handleInput,
+      type: VirtualDomElements.Select,
+      value: listId,
+    },
+    ...options.flatMap(({ id, name }) => [
+      {
+        childCount: 1,
+        selected: id === listId,
+        type: VirtualDomElements.Option,
+        value: id,
+      },
+      ...Dom.textNode(name),
+    ]),
+  ]
+}
+
 const renderCardActions = (
   state: Readonly<CardDetailState>,
   card: Readonly<TrelloCard>,
@@ -439,7 +488,6 @@ export const renderCardDialog = (
     editingCard,
     editName,
     imagePreview,
-    lists,
     postingComment,
     savingCard,
   } = state
@@ -450,8 +498,6 @@ export const renderCardDialog = (
   const editingDisabled = detailsUnavailable || Boolean(cardAction)
   const inputsDisabled = cardActionBlocksTextInput(cardAction)
   const title = editName ?? editingCard.name
-  const status =
-    lists.find((list) => list.id === editingCard.idList)?.name || 'Unknown list'
   const description: Dom.Node = editDescription
     ? [
         boardFieldNode,
@@ -493,15 +539,7 @@ export const renderCardDialog = (
     },
     ...Dom.div('BoardDialog', [
       Dom.div('BoardDialogHeader', [
-        [
-          {
-            ariaLabel: UiStrings.status(status),
-            childCount: 1,
-            className: 'BoardCardStatus',
-            type: VirtualDomElements.Span,
-          },
-          ...Dom.textNode(status),
-        ],
+        renderCardList(state, editingCard),
         Dom.div('BoardDialogControls', [
           renderCardActions(state, editingCard),
           Dom.button('board-card-cancel', '', 'BoardDialogClose', {

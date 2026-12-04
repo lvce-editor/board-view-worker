@@ -115,6 +115,7 @@ export const testBoardSelection = async (
   const boardLoads: string[] = []
   const coverRequests: string[] = []
   const moveRequests: string[] = []
+  let rejectNextMove = false
   const cardEdits: { desc: string; name: string }[] = []
   const initialListId = 'bbbbbbbbbbbbbbbbbbbbbbbb'
   let coveredCardListId = initialListId
@@ -196,8 +197,14 @@ export const testBoardSelection = async (
         }
       } else {
         moveRequests.push(path)
-        coveredCardListId = path.slice(path.lastIndexOf('/') + 1)
-        body = {}
+        if (rejectNextMove) {
+          rejectNextMove = false
+          status = 503
+          body = { code: 'TRELLO_MOVE_FAILED' }
+        } else {
+          coveredCardListId = path.slice(path.lastIndexOf('/') + 1)
+          body = {}
+        }
       }
     } else if (path.endsWith('/covers/status')) {
       body = { configured: true, connected: coversConnected }
@@ -1193,7 +1200,10 @@ export const testBoardSelection = async (
       await image.evaluate((element) => element.getBoundingClientRect().height),
       3,
     )
-    assert.equal(await dialog.getByLabel('Status: Todo').textContent(), 'Todo')
+    assert.equal(
+      await dialog.getByRole('combobox', { name: 'Card list' }).inputValue(),
+      initialListId,
+    )
     const descriptionPreview = dialog.locator('.BoardDescriptionMarkdown')
     assert.equal(await descriptionPreview.count(), 1)
     const pastedLink = descriptionPreview.getByRole('link', {
@@ -1817,7 +1827,11 @@ export const testBoardSelection = async (
       'Moving invalidates cached activity',
     )
     await draggedCard.click()
-    await dialog.getByLabel('Status: Doing').waitFor()
+    await dialog
+      .getByRole('combobox', { name: 'Card list' })
+      .locator('option:checked')
+      .filter({ hasText: 'Doing' })
+      .waitFor({ state: 'attached' })
     assert.equal(imageLoads, 1, 'Moving a card keeps its cached image')
     await page.keyboard.press('Escape')
     await dialog.waitFor({ state: 'detached' })
@@ -2387,11 +2401,27 @@ export const testBoardSelection = async (
     await actionPanel
       .getByRole('button', { exact: true, name: 'Doing' })
       .click()
-    await directDialog.getByLabel('Status: Doing').waitFor()
-    assert.equal(
-      await directPage.locator('.BoardCards').nth(1).locator(cardTile).count(),
-      1,
-    )
+    const cardList = directDialog.getByRole('combobox', { name: 'Card list' })
+    const selectedList = cardList.locator('option:checked')
+    const cardInDoing = directPage
+      .locator('.BoardCards')
+      .nth(1)
+      .locator(cardTile)
+    await cardInDoing.waitFor()
+    assert.equal(await selectedList.textContent(), 'Doing')
+    const movesBeforeSelect = moveRequests.length
+    rejectNextMove = true
+    await cardList.selectOption({ label: 'Todo' })
+    await directDialog.getByRole('alert').waitFor()
+    assert.equal(await selectedList.textContent(), 'Doing')
+    assert.equal(await cardInDoing.count(), 1)
+    await cardList.selectOption({ label: 'Todo' })
+    await directPage.locator('.BoardCards').first().locator(cardTile).waitFor()
+    assert.equal(await selectedList.textContent(), 'Todo')
+    assert.deepEqual(moveRequests.slice(movesBeforeSelect), [
+      `/api/integrations/trello/cards/aaaaaaaaaaaaaaaaaaaaaaaa/list/${initialListId}`,
+      `/api/integrations/trello/cards/aaaaaaaaaaaaaaaaaaaaaaaa/list/${initialListId}`,
+    ])
     await cardActions.click()
     await actionPanel.getByRole('button', { name: 'Archive card' }).click()
     await directDialog
@@ -2409,7 +2439,7 @@ export const testBoardSelection = async (
     assert.equal(await cardTile.count(), 0)
     assert.equal(archiveRequests, 2)
     process.stdout.write(
-      'Card actions: keyboard dismissal, copy link, move and archive with retry: pass\n',
+      'Card actions: keyboard dismissal, copy link, list selector and archive with retry: pass\n',
     )
     await directPage.getByRole('searchbox', { name: 'Search boards' }).focus()
     await directPage.keyboard.press('Shift+Tab')

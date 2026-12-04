@@ -3,6 +3,7 @@ export const boardOptions = 'Board options'
 export const breadcrumb = 'Breadcrumb'
 export const cardActions = 'Card actions'
 export const cardDetails = 'Card details'
+export const cardList = 'Card list'
 export const cardTitle = 'Card title'
 export const commentsAndActivity = 'Comments and activity'
 export const description = 'Description'
@@ -15,4 +16,3 @@ export const title = 'Title'
 export const writeAComment = 'Write a comment'
 export const writeCommentPlaceholder = 'Write a comment…'
 export const preview = (value: string): string => `Preview ${value}`
-export const status = (value: string): string => `Status: ${value}`

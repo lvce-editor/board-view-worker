@@ -72,6 +72,7 @@ const cardDetailEvents = new Set([
   'board-card-cancel',
   'board-card-copy-link',
   'board-card-details-retry',
+  'board-card-list',
   'board-card-move',
   'board-card-save-retry',
   'board-comment-text',
