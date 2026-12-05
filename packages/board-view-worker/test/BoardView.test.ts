@@ -1592,6 +1592,82 @@ test('newly created cards can be edited without losing existing cards', async ()
   ).toEqual(['A task', 'Edited new task'])
 })
 
+test('ctrl+enter in the comment field posts the draft like the Post comment button', async () => {
+  const host = createHost()
+  jest.mocked(host.addComment).mockResolvedValueOnce({
+    author: 'Board member',
+    date: '',
+    text: 'Thanks for the update',
+  })
+  const view = await openBoard(host)
+  await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
+  await flush()
+  await view.handleEvent?.({
+    name: 'board-comment-text',
+    type: 'input',
+    value: 'Thanks for the update',
+  })
+  view.handleDialogKeyDown('Enter', 'board-comment-text', true, false)
+  await flush()
+  expect(host.addComment).toHaveBeenCalledTimes(1)
+  expect(host.addComment).toHaveBeenCalledWith(
+    'one',
+    'Thanks for the update',
+    expect.any(AbortSignal),
+  )
+  const dom = JSON.stringify(await view.render())
+  expect(dom).toContain('Thanks for the update')
+  expect(dom).not.toContain('"value":"Thanks for the update"')
+})
+
+test('plain enter, empty drafts, ime composition and in-flight posts do not submit the comment', async () => {
+  const host = createHost()
+  const post =
+    Promise.withResolvers<Awaited<ReturnType<BoardHost['addComment']>>>()
+  jest.mocked(host.addComment).mockReturnValueOnce(post.promise)
+  const view = await openBoard(host)
+  await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
+  await flush()
+
+  // plain Enter inserts a newline natively and must not post
+  await view.handleEvent?.({
+    name: 'board-comment-text',
+    type: 'input',
+    value: 'Draft',
+  })
+  view.handleDialogKeyDown('Enter', 'board-comment-text', false, false)
+  await flush()
+  expect(host.addComment).not.toHaveBeenCalled()
+
+  // IME composition must not submit
+  view.handleDialogKeyDown('Enter', 'board-comment-text', true, true)
+  await flush()
+  expect(host.addComment).not.toHaveBeenCalled()
+
+  // whitespace-only draft does nothing
+  await view.handleEvent?.({
+    name: 'board-comment-text',
+    type: 'input',
+    value: ' '.repeat(3),
+  })
+  view.handleDialogKeyDown('Enter', 'board-comment-text', true, false)
+  await flush()
+  expect(host.addComment).not.toHaveBeenCalled()
+
+  // a repeated ctrl+enter while posting posts only once
+  await view.handleEvent?.({
+    name: 'board-comment-text',
+    type: 'input',
+    value: 'Draft',
+  })
+  view.handleDialogKeyDown('Enter', 'board-comment-text', true, false)
+  view.handleDialogKeyDown('Enter', 'board-comment-text', true, false)
+  await flush()
+  expect(host.addComment).toHaveBeenCalledTimes(1)
+  post.resolve({ author: 'Board member', date: '', text: 'Draft' })
+  await flush()
+})
+
 test('the card dialog first renders with details and its prepared description', async () => {
   const host = createHost()
   const details =
