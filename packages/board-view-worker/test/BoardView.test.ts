@@ -120,6 +120,7 @@ const createContext = (): ViewContext => ({
   uid: 1,
   viewId: 'chat2.views.board',
 })
+const activeCardOne = /"id":"BoardCardActive","name":"board-card:one"/u
 const flush = async (): Promise<void> => {
   await new Promise<void>((resolve) => setImmediate(resolve))
 }
@@ -820,9 +821,94 @@ test('retains the draft after a failed card save and lets users retry or cancel'
   expect(JSON.stringify(await view.render())).not.toContain(
     'BoardDialogOverlay',
   )
+  // Focus returns to the card's list, which points at the closed card.
   expect(view.renderFocus?.(oldFocusContext, view.getContext?.() || {})).toBe(
-    '[name="board-card:one"]',
+    '[data-list="todo"]',
   )
+  const restoredDom = JSON.stringify(await view.render())
+  expect(restoredDom).toContain('"ariaActivedescendant":"BoardCardActive"')
+  expect(restoredDom).toMatch(activeCardOne)
+})
+
+type DomNode = Readonly<Record<string, unknown>>
+const renderNodes = async (
+  view: Readonly<VirtualDomViewInstance>,
+): Promise<readonly DomNode[]> => view.render()
+
+test('keeps focus on the card list and moves the active card with the keyboard', async () => {
+  const host = createHost()
+  jest.mocked(host.load).mockResolvedValue({
+    ...board,
+    cards: [
+      ...board.cards,
+      { desc: '', id: 'two', idList: 'todo', name: 'Second', pos: 2 },
+      { desc: '', id: 'three', idList: 'todo', name: 'Third', pos: 3 },
+    ],
+  })
+  const view = await createInstance(createContext(), host)
+  await view.handleEvent?.({
+    name: 'board-id',
+    type: 'input',
+    value: '5k8NLHLh',
+  })
+  await view.handleEvent?.({ name: 'board-connect', type: 'submit' })
+  await flush()
+  const getActive = async (): Promise<unknown> => {
+    const dom = await renderNodes(view)
+    const list = dom.find((node) => node['data-list'] === 'todo')
+    const active = dom.filter((node) => node.id === 'BoardCardActive')
+    expect(active.length).toBeLessThanOrEqual(1)
+    expect(list?.ariaActivedescendant).toBe(
+      active.length > 0 ? 'BoardCardActive' : undefined,
+    )
+    return active[0]?.name
+  }
+  const nodes = await renderNodes(view)
+  const list = nodes.find((node) => node['data-list'] === 'todo')
+  expect(list).toMatchObject({ role: 'listbox', tabIndex: 0 })
+  expect(await getActive()).toBeUndefined()
+  view.handleBoardCardsFocus('todo')
+  expect(await getActive()).toBe('board-card:one')
+  view.handleBoardCardsKeyDown('todo', 'ArrowDown')
+  view.handleBoardCardsKeyDown('todo', 'ArrowDown')
+  view.handleBoardCardsKeyDown('todo', 'ArrowDown')
+  expect(await getActive()).toBe('board-card:three')
+  view.handleBoardCardsKeyDown('todo', 'Home')
+  expect(await getActive()).toBe('board-card:one')
+  view.handleBoardCardsKeyDown('todo', 'End')
+  view.handleBoardCardsKeyDown('todo', 'ArrowUp')
+  expect(await getActive()).toBe('board-card:two')
+  // Pointer presses on a card make it the active card of its list.
+  view.handleCardPointerDown('board-card:three', 2, true)
+  expect(await getActive()).toBe('board-card:three')
+  view.handleBoardCardsKeyDown('todo', 'Enter')
+  await flush()
+  expect(host.loadCard).toHaveBeenCalledWith(
+    'three',
+    expect.anything(),
+    expect.anything(),
+  )
+  expect(JSON.stringify(await view.render())).toContain('BoardDialogOverlay')
+  // The empty list is not a focus target.
+  const finalNodes = await renderNodes(view)
+  const empty = finalNodes.find((node) => node['data-list'] === 'empty')
+  expect(empty?.tabIndex).toBeUndefined()
+})
+
+test('a new card press ends a drag whose dragend was lost', async () => {
+  const view = await createInstance(createContext(), createHost())
+  await view.handleEvent?.({
+    name: 'board-id',
+    type: 'input',
+    value: '5k8NLHLh',
+  })
+  await view.handleEvent?.({ name: 'board-connect', type: 'submit' })
+  await flush()
+  view.handleBoardDragStart('board-card:one')
+  expect(JSON.stringify(await view.render())).toContain('BoardCardDragging')
+  view.handleCardPointerDown('board-card:one', 0, true)
+  await flush()
+  expect(JSON.stringify(await view.render())).not.toContain('BoardCardDragging')
 })
 
 test('moves one card into an empty list and keeps the saved board in session', async () => {

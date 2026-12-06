@@ -31,6 +31,8 @@ const primaryButtonClass = mergeClassNames('BoardButton', 'BoardPrimaryButton')
 const cardTitleInputClass = mergeClassNames('BoardInput', 'BoardCardTitleInput')
 const cancelCardClass = mergeClassNames('BoardButton', 'BoardCancelCard')
 const cardButtonClass = mergeClassNames('BoardCard', 'BoardCardButton')
+const activeCardClass = 'BoardCardActive'
+const activeCardElementId = 'BoardCardActive'
 const searchInputClass = mergeClassNames('BoardInput', 'BoardSearchInput')
 const unsafeClassCharacter = /[^a-zA-Z0-9-]/gu
 
@@ -584,7 +586,7 @@ const renderColumns = (
   board: TrelloBoard,
   lists: Readonly<ReadonlyMap<string, Readonly<CardList>>>,
   listViewportById: Readonly<ReadonlyMap<string, Readonly<CardViewport>>>,
-  focusedCardId: string | undefined,
+  activeCardId: string | undefined,
   cardHeightClass: CardHeightClass,
 ): Dom.Node => {
   const { dropTargetId } = state
@@ -617,9 +619,10 @@ const renderColumns = (
     ...renderCardList(
       state,
       list.id,
+      list.name,
       lists.get(list.id),
       listViewportById.get(list.id),
-      focusedCardId,
+      activeCardId,
       cardHeightClass,
     ),
     ...renderComposer(state, list.id, list.name),
@@ -798,11 +801,16 @@ const renderCoverAuthorization = (state: BoardState): readonly Dom.Node[] => {
   ]
 }
 
+// Cards are non-focusable options of their list. Focus stays on the list, which
+// points at the active card with aria-activedescendant. An anchor without href
+// is used because, unlike a div, it reflects name as an attribute, which the
+// list's delegated event listeners and focus restoration rely on.
 const renderCard = (
   card: Readonly<TrelloCard>,
   heightClass: string,
   draggable: boolean,
   dragging: boolean,
+  active: boolean,
 ): Dom.Node => {
   const children: readonly Dom.Node[] = [
     ...(card.coverImage
@@ -826,24 +834,20 @@ const renderCard = (
   ]
   return [
     {
-      buttonType: 'button',
       childCount: children.length,
       className: mergeClassNames(
         cardButtonClass,
+        active ? activeCardClass : '',
         dragging ? 'BoardCardDragging' : '',
         heightClass ? 'BoardCardMeasured' : '',
         heightClass,
       ),
       draggable,
+      // The renderer removes hyphenated aria attributes by their exact name.
+      ...(active && { 'aria-selected': 'true', id: activeCardElementId }),
       name: `board-card:${card.id}`,
-      onBlur: EventHandlers.handleBoardCardBlur,
-      onClick: EventHandlers.handleClick,
-      onDragEnd: EventHandlers.handleBoardDragEnd,
-      onDragStart: EventHandlers.handleBoardDragStart,
-      onFocus: EventHandlers.handleBoardCardFocus,
-      onKeyDown: EventHandlers.handleDialogKeyDown,
-      onPointerDown: EventHandlers.handleCardPointerDown,
-      type: VirtualDomElements.Button,
+      role: AriaRoles.Option,
+      type: VirtualDomElements.A,
     },
     ...children.flat(),
   ]
@@ -852,9 +856,10 @@ const renderCard = (
 const renderCardList = (
   state: BoardState,
   listId: string,
+  listName: string,
   list: Readonly<CardList> | undefined,
   viewport: CardViewport | undefined,
-  focusedCardId: string | undefined,
+  activeCardId: string | undefined,
   cardHeightClass: CardHeightClass,
 ): Dom.Node => {
   const { draggedCardId, editingCardId, loading } = state
@@ -867,17 +872,30 @@ const renderCardList = (
       titleHeight === undefined ? '' : cardHeightClass(card, titleHeight),
       !editingCardId && !loading,
       draggedCardId === card.id,
+      activeCardId === card.id,
     )
-  const children = list
-    ? renderCardWindow(list, viewport, focusedCardId, draggedCardId, toNode)
-    : []
+  const children = list ? renderCardWindow(list, viewport, toNode) : []
+  const activeRendered = children.some(
+    ([node]) => node?.id === activeCardElementId,
+  )
+  const hasCards = Boolean(list?.cards.length)
   return Dom.div('BoardCardsViewport', [
     [
       {
+        ...(activeRendered && { ariaActivedescendant: activeCardElementId }),
+        ...(hasCards && { ariaLabel: `Cards in ${listName}` }),
         childCount: children.length,
         className: 'BoardCards',
         'data-list': listId,
+        onClick: EventHandlers.handleClick,
+        onDragEnd: EventHandlers.handleBoardDragEnd,
+        onDragStart: EventHandlers.handleBoardDragStart,
+        onFocus: EventHandlers.handleBoardCardsFocus,
+        onKeyDown: EventHandlers.handleBoardCardsKeyDown,
+        onPointerDown: EventHandlers.handleCardPointerDown,
         onScroll: EventHandlers.handleBoardCardsScroll,
+        role: AriaRoles.ListBox,
+        ...(hasCards && { tabIndex: sequentialTabIndex }),
         type: VirtualDomElements.Div,
       },
       ...children.flat(),
@@ -893,7 +911,7 @@ export const render = (
   cardDialog: Dom.Node | undefined,
   lists: Readonly<ReadonlyMap<string, Readonly<CardList>>>,
   listViewportById: Readonly<ReadonlyMap<string, Readonly<CardViewport>>>,
-  focusedCardId: string | undefined,
+  activeCardId: string | undefined,
   uid: number,
 ): { readonly css: string; readonly dom: Dom.Node } => {
   const { board, boardId, discoveringBoards, loading } = state
@@ -923,7 +941,7 @@ export const render = (
             board,
             lists,
             listViewportById,
-            focusedCardId,
+            activeCardId,
             cardHeightClass,
           ),
           ...(board.lists.length === 0

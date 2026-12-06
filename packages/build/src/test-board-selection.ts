@@ -838,7 +838,7 @@ export const testBoardSelection = async (
     const firstLongCard = longCards.locator(
       '[name="board-card:long-list-card-0"]',
     )
-    const lastLongCard = longCards.getByRole('button', {
+    const lastLongCard = longCards.getByRole('option', {
       name: /A long title with a word that wraps:/u,
     })
     await lastLongCard.waitFor({ state: 'detached' })
@@ -854,14 +854,40 @@ export const testBoardSelection = async (
     await longCards
       .locator('[name="board-card:long-list-card-12"]')
       .waitFor({ state: 'detached' })
-    await firstLongCard.focus()
+    assert.equal(
+      await longCards.evaluate((element) => element.children.length),
+      (await longCards.locator('.BoardCard').count()) + 2,
+      'Cards are direct children of the list between two spacers',
+    )
+    assert.equal(await longCards.locator('.BoardCardsRange').count(), 0)
+    // Focus stays on the list, which points at its active card.
+    const activeLongCard = (id: number) =>
+      longCards.locator(
+        `#BoardCardActive[name="board-card:long-list-card-${id}"]`,
+      )
+    await longCards.focus()
+    await activeLongCard(0).waitFor()
+    assert.equal(
+      await longCards.getAttribute('aria-activedescendant'),
+      'BoardCardActive',
+    )
+    await longCards.press('ArrowDown')
+    await activeLongCard(1).waitFor()
     await longCards.evaluate((element) => {
       element.scrollTop = Math.floor(element.scrollHeight / 2)
     })
     await longCards.locator('[name="board-card:long-list-card-250"]').waitFor()
-    await firstLongCard.and(page.locator(':focus')).waitFor()
-    await addCard.focus()
     await firstLongCard.waitFor({ state: 'detached' })
+    assert.equal(await longCards.locator('#BoardCardActive').count(), 0)
+    assert.equal(
+      await longCards.evaluate((element) => element === document.activeElement),
+      true,
+      'Scrolling the active card away keeps focus on the list',
+    )
+    // Keyboard navigation continues from the active card and reveals it.
+    await longCards.press('ArrowDown')
+    await activeLongCard(2).waitFor()
+    await addCard.focus()
     await longCards.evaluate((element) => {
       element.scrollTop = element.scrollHeight
     })
@@ -1122,7 +1148,7 @@ export const testBoardSelection = async (
     )
     await page.setViewportSize({ height: 720, width: 1280 })
 
-    const cardButton = page.getByRole('button', {
+    const cardButton = page.getByRole('option', {
       exact: false,
       name: 'Card with cover',
     })
@@ -1416,7 +1442,14 @@ export const testBoardSelection = async (
       })
       observer.observe(document, { childList: true, subtree: true })
     })
-    await cardButton.focus()
+    // Cards are not focus targets: focus their list and select the card.
+    await cardButton.locator('xpath=..').focus()
+    await cardButton.locator('xpath=..').press('Home')
+    for (let index = 0; index < 20; index++) {
+      if ((await cardButton.getAttribute('id')) === 'BoardCardActive') break
+      await cardButton.locator('xpath=..').press('ArrowDown')
+    }
+    assert.equal(await cardButton.getAttribute('id'), 'BoardCardActive')
     await Promise.all([
       page.waitForRequest(
         (request) =>
@@ -1744,7 +1777,7 @@ export const testBoardSelection = async (
       'Comment image paste: upload, selection, submit and reopen: pass\n',
     )
     const draggedCard = page.locator(
-      'button[name="board-card:aaaaaaaaaaaaaaaaaaaaaaaa"]',
+      '[name="board-card:aaaaaaaaaaaaaaaaaaaaaaaa"]',
     )
     const emptyList = emptyColumn
     const dragCardToList = async (): Promise<void> => {
@@ -2203,8 +2236,11 @@ export const testBoardSelection = async (
       'Reconnecting does not submit the draft',
     )
     await title.press('Control+Enter')
-    const addedCard = longCards.getByRole('button', { name: draft })
-    await addedCard.and(page.locator(':focus')).waitFor({ timeout: 5000 })
+    const addedCard = longCards.getByRole('option', { name: draft })
+    await longCards.and(page.locator(':focus')).waitFor({ timeout: 5000 })
+    await addedCard
+      .and(page.locator('#BoardCardActive'))
+      .waitFor({ timeout: 5000 })
     assert.ok((await longCards.locator('.BoardCard').count()) < 20)
     await page.waitForFunction(
       () => {
@@ -2277,7 +2313,7 @@ export const testBoardSelection = async (
       },
     ])
     await directPage
-      .locator('button[name="board-card:aaaaaaaaaaaaaaaaaaaaaaaa"]')
+      .locator('[name="board-card:aaaaaaaaaaaaaaaaaaaaaaaa"]')
       .filter({ hasText: 'Renamed card' })
       .waitFor()
     await directDialog.getByRole('button', { name: 'Edit' }).click()
@@ -2362,7 +2398,7 @@ export const testBoardSelection = async (
       'Boards and the current board title share the same typography',
     )
     const cardTile = directPage.locator(
-      'button[name="board-card:aaaaaaaaaaaaaaaaaaaaaaaa"]',
+      '[name="board-card:aaaaaaaaaaaaaaaaaaaaaaaa"]',
     )
     await cardTile.click()
     const cardActions = directDialog.getByRole('button', {
@@ -2435,7 +2471,7 @@ export const testBoardSelection = async (
     await cardTile.waitFor({ state: 'detached' })
     await directPage.waitForURL((url) => url.hash === '#22222222')
     await directPage.reload()
-    await directPage.getByRole('button', { name: 'No activity' }).waitFor()
+    await directPage.getByRole('option', { name: 'No activity' }).waitFor()
     assert.equal(await cardTile.count(), 0)
     assert.equal(archiveRequests, 2)
     process.stdout.write(
@@ -2591,13 +2627,13 @@ export const testBoardSelection = async (
       'Standalone homepage: board and card URLs survive reload\n',
     )
 
-    const originalCard = page.getByRole('button', {
+    const originalCard = page.getByRole('option', {
       exact: true,
       name: 'No activity',
     })
     await page.locator('.BoardCards').first().locator(originalCard).waitFor()
     externalCardEdit = true
-    const renamedCard = page.getByRole('button', {
+    const renamedCard = page.getByRole('option', {
       exact: true,
       name: 'Edited in Trello',
     })
