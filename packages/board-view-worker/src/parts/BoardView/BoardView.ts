@@ -29,6 +29,8 @@ import { createBoardFavicon } from './BoardFavicon.ts'
 import { createSession, type BoardSession } from './BoardSession.ts'
 import {
   getCardScrollTop,
+  getFirstVisibleCardId,
+  getNavigatedCardId,
   indexCardLists,
   type CardList,
   type CardViewport,
@@ -137,8 +139,13 @@ interface CardPrefetch {
 }
 
 interface BoardViewInstance extends VirtualDomViewInstance, BoardDragHandlers {
-  readonly handleBoardCardBlur: (name: string) => void
-  readonly handleBoardCardFocus: (name: string) => void
+  readonly handleBoardCardsFocus: (listId: unknown) => void
+  readonly handleBoardCardsKeyDown: (
+    listId: unknown,
+    key: unknown,
+    ctrlKey?: unknown,
+    isComposing?: unknown,
+  ) => void
   readonly handleBoardCardsResize: (
     listId: string,
     scrollTop: number,
@@ -447,8 +454,9 @@ export const createInstance = async (
   let detailStartupFailed = false
   let focusNewCard = false
   let focusRestore = false
-  let focusRestoreName = 'board-overview'
-  let focusedCardId: string | undefined
+  let focusRestoreSelector = '[name="board-overview"]'
+  // The card the focused list points at with aria-activedescendant.
+  let activeCardId: string | undefined
   let revealCardId: string | undefined
   let scrollPosition: readonly [] | readonly [string, number] = []
   let indexedCards: TrelloBoard['cards'] | undefined
@@ -456,6 +464,9 @@ export const createInstance = async (
   let lists: ReadonlyMap<string, CardList> = new Map()
   let css = ''
   const listViewportById = new Map<string, CardViewport>()
+  // Scroll positions of lists that are too short to virtualize, used only to
+  // reveal their active card.
+  const shortListViewportById = new Map<string, CardViewport>()
   const notify = async (): Promise<void> => {
     if (!disposed) await context?.requestRerender()
   }
@@ -544,14 +555,20 @@ export const createInstance = async (
       )
     })
   }
+  const restoreCardFocus = (cardId: string): void => {
+    const { board } = state
+    const listId = board?.cards.find(({ id }) => id === cardId)?.idList
+    activeCardId = cardId
+    revealCardId = cardId
+    focusRestoreSelector = listId
+      ? `[data-list="${listId}"]`
+      : '[name="board-overview"]'
+    focusRestore = !focusRestore
+  }
   const closeEditor = (): void => {
     disposeDetail()
     const { editingCardId } = state
-    if (editingCardId) {
-      focusRestoreName = `board-card:${editingCardId}`
-      revealCardId = editingCardId
-      focusRestore = !focusRestore
-    }
+    if (editingCardId) restoreCardFocus(editingCardId)
     state = { ...state, editingCardId: undefined }
     if (editingCardId) void syncBoardHash()
   }
@@ -1127,9 +1144,7 @@ export const createInstance = async (
       }
       host.session.set(boardId, { board: updated })
       state = { ...state, board: updated, cardDraft: undefined }
-      focusRestoreName = `board-card:${card.id}`
-      revealCardId = card.id
-      focusRestore = !focusRestore
+      restoreCardFocus(card.id)
     } catch (error) {
       if (disposed || generation !== requestGeneration) return
       state = {
@@ -1342,7 +1357,7 @@ export const createInstance = async (
         }
         closeEditor()
         if (archived) {
-          focusRestoreName = 'board-overview'
+          focusRestoreSelector = '[name="board-overview"]'
           revealCardId = undefined
         }
         cancel()
@@ -1810,6 +1825,20 @@ export const createInstance = async (
       return '[role="dialog"]'
     return ''
   }
+  const revealCard = (cardId: string): void => {
+    for (const [id, list] of lists) {
+      const viewportById = listViewportById.has(id)
+        ? listViewportById
+        : shortListViewportById
+      const viewport = viewportById.get(id)
+      if (!viewport) continue
+      const scrollTop = getCardScrollTop(list, viewport, cardId)
+      if (scrollTop === undefined) continue
+      viewportById.set(id, { ...viewport, scrollTop })
+      scrollPosition = [`[data-list="${id}"]`, scrollTop]
+      return
+    }
+  }
   const setCardViewport = (
     listId: string,
     scrollTop: number,
@@ -1852,18 +1881,50 @@ export const createInstance = async (
       focusRestore,
     }),
     getCss: () => css,
-    handleBoardCardBlur(name): void {
-      if (focusedCardId === name.slice('board-card:'.length))
-        focusedCardId = undefined
+    handleBoardCardsFocus(listId): void {
+      const list = typeof listId === 'string' ? lists.get(listId) : undefined
+      if (!list || (activeCardId && list.indices.has(activeCardId))) return
+      activeCardId = getFirstVisibleCardId(
+        list,
+        listViewportById.get(listId as string) ??
+          shortListViewportById.get(listId as string),
+      )
     },
-    handleBoardCardFocus(name): void {
-      focusedCardId = name.slice('board-card:'.length)
+    handleBoardCardsKeyDown(listId, key, ctrlKey, isComposing): void {
+      const list = typeof listId === 'string' ? lists.get(listId) : undefined
+      const active =
+        list && activeCardId && list.indices.has(activeCardId)
+          ? activeCardId
+          : undefined
+      if (list && typeof key === 'string' && isComposing !== true) {
+        const next = getNavigatedCardId(list, active, key)
+        if (next) {
+          activeCardId = next
+          revealCardId = next
+          return
+        }
+        const { loading } = state
+        if (key === 'Enter' && active && !loading) {
+          openCard(active)
+          return
+        }
+      }
+      instance.handleDialogKeyDown(key, undefined, ctrlKey, isComposing)
     },
     handleBoardCardsResize: setCardViewport,
     handleBoardCardsScroll(listId, scrollTop, height, width): void {
       // The resize probe only runs where CSS can enforce the measured heights.
       if (listViewportById.has(listId))
         setCardViewport(listId, scrollTop, height, width)
+      else if (
+        lists.has(listId) &&
+        [scrollTop, height, width].every((value) => Number.isFinite(value))
+      )
+        shortListViewportById.set(listId, {
+          height,
+          scrollTop: Math.max(0, scrollTop),
+          width,
+        })
     },
     // View commands are serialized: return before waiting for a rerender
     // queued behind this command, including the optimistic drop frame.
@@ -1925,6 +1986,12 @@ export const createInstance = async (
       button: number,
       primary: boolean,
     ): void {
+      const { draggedCardId } = state
+      // Cards are no longer pinned while dragging, so the source node can be
+      // removed before dragend fires; a new press always ends an old drag.
+      if (draggedCardId) void clearDrag()
+      if (typeof name !== 'string' || !name.startsWith('board-card:')) return
+      activeCardId = name.slice('board-card:'.length)
       if (button === 0 && primary) prefetchCard(name)
     },
     handleCardTitleInput(
@@ -1951,7 +2018,7 @@ export const createInstance = async (
       const { editingCardId, listActionsId, optionsOpen } = state
       if (key === 'Escape' && listActionsId) {
         state = { ...state, listActionsId: undefined }
-        focusRestoreName = `list-actions:${listActionsId}`
+        focusRestoreSelector = `[name="list-actions:${listActionsId}"]`
         focusRestore = !focusRestore
         return
       }
@@ -2009,29 +2076,23 @@ export const createInstance = async (
         indexedCards = cards
         indexedHeights = heights
         lists = indexCardLists(cards, heights)
-        for (const id of listViewportById.keys()) {
-          if (!lists.has(id)) listViewportById.delete(id)
+        for (const viewportById of [listViewportById, shortListViewportById]) {
+          for (const id of viewportById.keys()) {
+            if (!lists.has(id)) viewportById.delete(id)
+          }
         }
       }
       if (revealCardId !== undefined) {
         const cardId = revealCardId
         revealCardId = undefined
-        for (const [id, list] of lists) {
-          const viewport = listViewportById.get(id)
-          if (!viewport) continue
-          const scrollTop = getCardScrollTop(list, viewport, cardId)
-          if (scrollTop === undefined) continue
-          listViewportById.set(id, { ...viewport, scrollTop })
-          scrollPosition = [`[data-list="${id}"]`, scrollTop]
-          break
-        }
+        revealCard(cardId)
       }
       const { css: renderedCss, dom } = render(
         state,
         getDetailDialog(),
         lists,
         listViewportById,
-        focusedCardId,
+        activeCardId,
         context?.uid ?? 0,
       )
       css = renderedCss
@@ -2047,7 +2108,7 @@ export const createInstance = async (
       if (cardDraft && oldContext.focusNewCard !== newContext.focusNewCard)
         return '[name="board-card-title"]'
       if (oldContext.focusRestore === newContext.focusRestore) return ''
-      return `[name="${focusRestoreName}"]`
+      return focusRestoreSelector
     },
     renderScrollPosition() {
       const position = scrollPosition
@@ -2109,25 +2170,32 @@ export const view: View<VirtualDomViewInstance> = {
       passive: true,
     },
     {
-      name: 'handleBoardCardBlur',
-      params: ['handleBoardCardBlur', 'event.currentTarget.name'],
+      name: 'handleBoardCardsFocus',
+      params: ['handleBoardCardsFocus', 'event.currentTarget.dataset.list'],
     },
     {
-      name: 'handleBoardCardFocus',
-      params: ['handleBoardCardFocus', 'event.currentTarget.name'],
+      name: 'handleBoardCardsKeyDown',
+      params: [
+        'handleBoardCardsKeyDown',
+        'event.currentTarget.dataset.list',
+        'event.key',
+        'event.ctrlKey',
+        'event.isComposing',
+      ],
     },
     {
+      // Cards delegate to their list, so read the card below the pointer.
       name: 'handleCardPointerDown',
       params: [
         'handleCardPointerDown',
-        'event.currentTarget.name',
+        'event.target.name',
         'event.button',
         'event.isPrimary',
       ],
     },
     {
       name: 'handleBoardDragStart',
-      params: ['handleBoardDragStart', 'event.currentTarget.name'],
+      params: ['handleBoardDragStart', 'event.target.name'],
     },
     {
       name: 'handleBoardDragOver',

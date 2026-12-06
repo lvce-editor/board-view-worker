@@ -1,6 +1,6 @@
 export const handleBlur = 'handleBlur'
-export const handleBoardCardBlur = 'handleBoardCardBlur'
-export const handleBoardCardFocus = 'handleBoardCardFocus'
+export const handleBoardCardsFocus = 'handleBoardCardsFocus'
+export const handleBoardCardsKeyDown = 'handleBoardCardsKeyDown'
 export const handleBoardCardsResize = 'handleBoardCardsResize'
 export const handleBoardCardsScroll = 'handleBoardCardsScroll'
 export const handleBoardDragEnd = 'handleBoardDragEnd'

@@ -551,8 +551,13 @@
   padding-inline: 12px;
   scrollbar-width: thin;
 }
-.BoardCardsRange {
-  display: flow-root;
+/* Focus stays on the list; the active card is shown as focused instead. */
+.BoardCards:focus {
+  outline: none;
+}
+.BoardCards:focus-visible:not(:has(> .BoardCardActive)) {
+  outline: 2px solid var(--BoardFocus);
+  outline-offset: -2px;
 }
 /* Virtual DOM views receive scroll events. A hidden snap point at the far
    edge generates one on mount and whenever the viewport changes size. */
@@ -602,6 +607,8 @@
   color: inherit;
   font: inherit;
   text-align: left;
+  text-decoration: none;
+  user-select: none;
   background: var(--BoardBackground);
 }
 .BoardCardCover {
@@ -679,7 +686,7 @@
   background: var(--BoardHover);
   border-color: var(--BoardFocus);
 }
-.BoardCardButton:focus-visible {
+.BoardCards:focus-visible > .BoardCardActive {
   outline: 2px solid var(--BoardFocus);
   outline-offset: 2px;
 }
