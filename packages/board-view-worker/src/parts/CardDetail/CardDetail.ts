@@ -725,6 +725,8 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       editDescription
     ) {
       handleDescriptionClick('board-description-edit')
+    } else if (ctrlKey === true && targetName === 'board-comment-text') {
+      void postComment()
     } else if (targetName === 'edit-card-name') {
       finishTitleEdit()
     }
