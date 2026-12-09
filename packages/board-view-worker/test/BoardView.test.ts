@@ -11,6 +11,7 @@ import { indexCardLists } from '../src/parts/BoardView/CardLayout.ts'
 import { renderDescriptionMarkdown } from '../src/parts/BoardView/DescriptionMarkdown.ts'
 import { render } from '../src/parts/BoardView/Render.ts'
 import { TrelloError, type TrelloBoard } from '../src/parts/BoardView/Trello.ts'
+import { maxTrelloTextLength } from '../src/parts/BoardView/TrelloLimits.ts'
 import { createCardDetail } from '../src/parts/CardDetail/CardDetail.ts'
 
 const createInstance = (
@@ -1676,6 +1677,54 @@ test('newly created cards can be edited without losing existing cards', async ()
   expect(
     host.session.get('5k8NLHLh')?.board.cards.map((card) => card.name),
   ).toEqual(['A task', 'Edited new task'])
+})
+
+test('comments over the Trello length limit are not sent and keep the draft', async () => {
+  const host = createHost()
+  const view = await openBoard(host)
+  await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
+  await flush()
+  const text = 'x'.repeat(maxTrelloTextLength + 1)
+  await view.handleEvent?.({
+    name: 'board-comment-text',
+    type: 'input',
+    value: text,
+  })
+  view.handleDialogKeyDown('Enter', 'board-comment-text', true, false)
+  await flush()
+  expect(host.addComment).not.toHaveBeenCalled()
+  const dom = JSON.stringify(await view.render())
+  expect(dom).toContain(
+    'Comments can be at most 16,384 characters (this one has 16,385).',
+  )
+  expect(dom).toContain(text.slice(0, 100))
+  view.dispose?.()
+})
+
+test('a comment of exactly the Trello length limit is still posted', async () => {
+  const host = createHost()
+  jest.mocked(host.addComment).mockResolvedValueOnce({
+    author: 'Board member',
+    date: '',
+    text: 'Long comment',
+  })
+  const view = await openBoard(host)
+  await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
+  await flush()
+  const text = 'x'.repeat(maxTrelloTextLength)
+  await view.handleEvent?.({
+    name: 'board-comment-text',
+    type: 'input',
+    value: text,
+  })
+  view.handleDialogKeyDown('Enter', 'board-comment-text', true, false)
+  await flush()
+  expect(host.addComment).toHaveBeenCalledWith(
+    'one',
+    text,
+    expect.any(AbortSignal),
+  )
+  view.dispose?.()
 })
 
 test('ctrl+enter in the comment field posts the draft like the Post comment button', async () => {

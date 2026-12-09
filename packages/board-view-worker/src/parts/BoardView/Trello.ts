@@ -29,6 +29,7 @@ import {
 } from './DescriptionImages.ts'
 import { loadBackgroundImage } from './LoadBackgroundImage.ts'
 import { TrelloError, type BoardError } from './TrelloError.ts'
+import { maxTrelloTextLength } from './TrelloLimits.ts'
 
 export { TrelloError, type BoardError } from './TrelloError.ts'
 
@@ -1113,29 +1114,39 @@ export const createTrelloClient = (
         message: 'This card could not be identified. Refresh the board.',
       })
     }
-    const data = await trelloRequest(
-      `cards/${id}/actions/comments?${new URLSearchParams({ text })}`,
-      signal,
-      {
-        mapError: (status) => {
-          if (status === 400 || status === 414) {
-            return {
-              code: 'TRELLO_INVALID_COMMENT',
-              message:
-                'Trello rejected this comment. Check its length and try again.',
+    let data: unknown
+    try {
+      data = await trelloRequest(
+        `cards/${id}/actions/comments?${new URLSearchParams({ text })}`,
+        signal,
+        {
+          mapError: (status) => {
+            if (status === 400 || status === 414) {
+              return {
+                code: 'TRELLO_INVALID_COMMENT',
+                message: `Trello rejected this comment. Check that it is at most ${maxTrelloTextLength.toLocaleString('en-US')} characters and try again.`,
+              }
             }
-          }
-          if (status === 404) {
-            return {
-              code: 'TRELLO_CARD_NOT_FOUND',
-              message: 'This card could not be found. Refresh the board.',
+            if (status === 404) {
+              return {
+                code: 'TRELLO_CARD_NOT_FOUND',
+                message: 'This card could not be found. Refresh the board.',
+              }
             }
-          }
-          return boardError(status)
+            return boardError(status)
+          },
+          method: 'POST',
         },
-        method: 'POST',
-      },
-    )
+      )
+    } catch (error) {
+      // Transport failures (for example a URL too long to send) are raw fetch errors.
+      if (signal.aborted || error instanceof TrelloError) throw error
+      throw new TrelloError({
+        code: 'TRELLO_INVALID_COMMENT',
+        message:
+          'Unable to send this comment. Check your connection, or shorten the comment and try again.',
+      })
+    }
     await invalidateCard(id)
     const activity = normalizeActivity(data)
     if (activity && isRecord(data) && data.type === 'commentCard')

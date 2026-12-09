@@ -8,6 +8,7 @@ import type {
   ConnectCardDetail,
 } from './CardDetailProtocol.ts'
 import { TrelloError } from '../BoardView/TrelloError.ts'
+import { maxTrelloTextLength } from '../BoardView/TrelloLimits.ts'
 import {
   renderCardDialog,
   type CardDetailState,
@@ -437,6 +438,17 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       savingCard
     )
       return
+
+    if (text.length > maxTrelloTextLength) {
+      // Keep the draft so the user can shorten it; nothing is sent.
+      state = {
+        ...state,
+        commentError: `Comments can be at most ${maxTrelloTextLength.toLocaleString('en-US')} characters (this one has ${text.length.toLocaleString('en-US')}).`,
+      }
+      focus = { ...focus, focusComment: !focus.focusComment }
+      notify()
+      return
+    }
 
     state = { ...state, commentError: undefined, postingComment: true }
     notify()

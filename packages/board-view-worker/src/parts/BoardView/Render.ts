@@ -11,8 +11,8 @@ import type {
   TrelloCard,
   TrelloSearchResult,
 } from './Trello.ts'
-/* eslint-disable unicorn/max-nested-calls */
 import { getBoardHash } from '../BoardUrl/BoardUrl.ts'
+/* eslint-disable unicorn/max-nested-calls */
 import * as EventHandlers from '../EventHandlers/EventHandlers.ts'
 import * as UiStrings from '../UiStrings/UiStrings.ts'
 import * as Dom from '../VirtualDom/VirtualDom.ts'
@@ -23,6 +23,7 @@ import {
   type CardList,
   type CardViewport,
 } from './CardLayout.ts'
+import { maxTrelloTextLength } from './TrelloLimits.ts'
 
 const imgRole = 'img'
 const sequentialTabIndex = 0
@@ -157,7 +158,7 @@ const renderComposer = (
             draft.saving ||
             busy ||
             !draft.title.trim() ||
-            draft.title.trim().length > 16_384,
+            draft.title.trim().length > maxTrelloTextLength,
           type: VirtualDomElements.Button,
         },
         ...Dom.textNode(draft.saving ? 'Adding…' : 'Add card'),
