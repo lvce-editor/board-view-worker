@@ -25,6 +25,7 @@ import {
 } from '../BoardUrl/BoardUrl.ts'
 import { connectCardDetail } from '../CardDetail/CardDetailWorker.ts'
 import { getWorkspaceTitle } from '../WorkspaceTitle/WorkspaceTitle.ts'
+import { isSupportedAttachmentFile } from './AttachmentFiles.ts'
 import { createBoardFavicon } from './BoardFavicon.ts'
 import { createSession, type BoardSession } from './BoardSession.ts'
 import {
@@ -1968,13 +1969,13 @@ export const createInstance = async (
     },
     handleCardPaste(files, targetName, selectionStart, selectionEnd): void {
       if (!Array.isArray(files)) return
-      const images: File[] = files.filter(
+      const attachments: File[] = files.filter(
         (file): file is File =>
-          file instanceof File && file.type.startsWith('image/'),
+          file instanceof File && isSupportedAttachmentFile(file),
       )
-      if (images.length === 0) return
+      if (attachments.length === 0) return
       void sendDetail({
-        files: images,
+        files: attachments,
         selectionEnd,
         selectionStart,
         targetName,

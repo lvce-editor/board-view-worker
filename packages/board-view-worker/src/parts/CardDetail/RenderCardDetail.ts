@@ -418,7 +418,7 @@ const renderCardActionFeedback = (
     archive: 'Archiving…',
     copy: '',
     move: 'Moving…',
-    upload: 'Uploading images…',
+    upload: 'Uploading attachments…',
   }
   const message = cardActionMessage || (cardAction && progress[cardAction])
   return message ? [[boardActivityDateNode, ...Dom.textNode(message)]] : []
