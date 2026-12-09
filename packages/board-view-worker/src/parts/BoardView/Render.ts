@@ -567,6 +567,16 @@ const renderListActions = (
   )
 }
 
+const toClassPart = (value: string): string =>
+  value.replaceAll(
+    unsafeClassCharacter,
+    (character) => `_${character.codePointAt(0)!.toString(16)}_`,
+  )
+
+// Hosts may assign fractional view uids, such as 0.25.
+export const getCardHeightClassName = (uid: number, cardId: string): string =>
+  `BoardCardHeight-${toClassPart(String(uid))}-${toClassPart(cardId)}`
+
 type CardHeightClass = (
   card: Readonly<TrelloCard>,
   titleHeight: number,
@@ -918,11 +928,7 @@ export const render = (
   const { board, boardId, discoveringBoards, loading } = state
   const heights = new Map<string, number>()
   const cardHeightClass: CardHeightClass = (card, titleHeight) => {
-    const id = card.id.replaceAll(
-      unsafeClassCharacter,
-      (character) => `_${character.codePointAt(0)!.toString(16)}_`,
-    )
-    const className = `BoardCardHeight-${uid}-${id}`
+    const className = getCardHeightClassName(uid, card.id)
     heights.set(className, getCardHeight(card, titleHeight))
     return className
   }
