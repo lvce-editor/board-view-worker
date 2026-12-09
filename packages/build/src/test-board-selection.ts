@@ -2566,6 +2566,25 @@ export const testBoardSelection = async (
     await page.evaluate(() =>
       caches.delete('builtin.board-view.board-snapshots-v1'),
     )
+    // Record when the board view and its loading status first render.
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem('boardLoadingProbe')) return
+      sessionStorage.removeItem('boardLoadingProbe')
+      const probe = globalThis as typeof globalThis & {
+        boardStatusShownAt?: number
+        boardViewShownAt?: number
+      }
+      const observer = new MutationObserver(() => {
+        if (!probe.boardViewShownAt && document.querySelector('.BoardView'))
+          probe.boardViewShownAt = performance.now()
+        if (document.querySelector('.BoardStatus')) {
+          probe.boardStatusShownAt = performance.now()
+          observer.disconnect()
+        }
+      })
+      observer.observe(document, { childList: true, subtree: true })
+    })
+    await page.evaluate(() => sessionStorage.setItem('boardLoadingProbe', '1'))
     const initialBoard = Promise.withResolvers<void>()
     pendingInitialBoard = initialBoard.promise
     try {
@@ -2574,6 +2593,18 @@ export const testBoardSelection = async (
         .locator('.BoardStatus')
         .filter({ hasText: 'Loading…' })
         .waitFor()
+      const loadingStatusDelay = await page.evaluate(() => {
+        const { boardStatusShownAt, boardViewShownAt } =
+          globalThis as typeof globalThis & {
+            boardStatusShownAt?: number
+            boardViewShownAt?: number
+          }
+        return Number(boardStatusShownAt) - Number(boardViewShownAt)
+      })
+      assert.ok(
+        loadingStatusDelay >= 400,
+        `Slow board loads delay the loading status, got ${loadingStatusDelay}ms`,
+      )
       assert.equal(
         await page
           .getByRole('button', { exact: true, name: 'Connect Trello' })

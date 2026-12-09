@@ -62,6 +62,8 @@ export interface BoardState {
   readonly error: BoardError | undefined
   readonly listActionsId?: string | undefined
   readonly loading: boolean
+  // Fast loads finish before the delayed loading status appears.
+  readonly loadingStatusDelayed?: boolean
   readonly optionsOpen?: boolean
   readonly providerSelected: boolean
   readonly searchError?: BoardError | undefined
@@ -781,8 +783,13 @@ const renderCardLabels = (
 }
 
 const renderStatus = (state: BoardState): readonly Dom.Node[] => {
-  const { authorizing, discoveringBoards, loading } = state
+  const { authorizing, discoveringBoards, loading, loadingStatusDelayed } =
+    state
   if (!loading && !authorizing) return []
+  // Keep the status node in place while it is delayed, so showing it later
+  // updates an existing node instead of appending a new last child.
+  if (!authorizing && loadingStatusDelayed)
+    return [[boardStatusPlaceholderNode]]
   const loadingMessage = discoveringBoards
     ? 'Loading your Trello boards…'
     : 'Loading…'
@@ -1033,6 +1040,12 @@ const boardOverflowMenuNode: Readonly<VirtualDomNode> = {
   childCount: 4,
   className: 'BoardOverflowMenu',
   role: AriaRoles.Group,
+  type: VirtualDomElements.Div,
+}
+
+const boardStatusPlaceholderNode: Readonly<VirtualDomNode> = {
+  childCount: 0,
+  className: 'BoardStatusPlaceholder',
   type: VirtualDomElements.Div,
 }
 

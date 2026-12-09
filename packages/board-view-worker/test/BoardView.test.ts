@@ -1241,6 +1241,43 @@ test('keeps a cached board list on a transient error and clears it when Trello d
   view.dispose?.()
 })
 
+test.each([
+  ['a fast load without the loading status', 499, false],
+  ['a slow load with the loading status', 500, true],
+])('renders %s', async (_name, loadTime, showsStatus) => {
+  jest.useFakeTimers({ doNotFake: ['setImmediate'] })
+  const host = createHost()
+  const pendingBoard = Promise.withResolvers<TrelloBoard>()
+  jest.mocked(host.load).mockReturnValue(pendingBoard.promise)
+  jest.mocked(host.read).mockResolvedValue(['12345678'])
+  jest.mocked(host.execute).mockImplementation(async (command) => {
+    if (command === 'Layout.getHref')
+      return 'https://example.com/board#12345678'
+    return undefined
+  })
+  const context = createContext()
+  const view = await createInstance(context, host)
+  try {
+    expect(JSON.stringify(await view.render())).not.toContain('Loading…')
+    jest.mocked(context.requestRerender).mockClear()
+    await jest.advanceTimersByTimeAsync(loadTime)
+    expect(context.requestRerender).toHaveBeenCalledTimes(showsStatus ? 1 : 0)
+    expect(JSON.stringify(await view.render()).includes('Loading…')).toBe(
+      showsStatus,
+    )
+    pendingBoard.resolve(board)
+    await flush()
+    const loadedDom = JSON.stringify(await view.render())
+    expect(loadedDom).toContain('A task')
+    expect(loadedDom).not.toContain('Loading…')
+    await jest.advanceTimersByTimeAsync(1000)
+    expect(JSON.stringify(await view.render())).not.toContain('Loading…')
+  } finally {
+    view.dispose?.()
+    jest.useRealTimers()
+  }
+})
+
 test('restores the board from its URL hash before saved view state', async () => {
   const host = createHost()
   const pendingBoard = Promise.withResolvers<TrelloBoard>()
@@ -1256,8 +1293,12 @@ test('restores the board from its URL hash before saved view state', async () =>
     host,
   )
   const pendingDom = JSON.stringify(await view.render())
-  expect(pendingDom).toContain('Loading…')
+  expect(pendingDom).not.toContain('Loading…')
   expect(pendingDom).not.toContain('Connect Trello')
+  await new Promise((resolve) => setTimeout(resolve, 500))
+  const slowDom = JSON.stringify(await view.render())
+  expect(slowDom).toContain('Loading…')
+  expect(slowDom).not.toContain('Connect Trello')
   pendingBoard.resolve(board)
   await flush()
   expect(host.load).toHaveBeenCalledWith('12345678', expect.any(AbortSignal))
@@ -1448,6 +1489,10 @@ test.each(['navigate', 'disconnect', 'dispose'])(
     jest.mocked(host.boards).mockReturnValueOnce(pending.promise)
     const view = await createInstance(createContext(), host)
     await flush()
+    expect(JSON.stringify(await view.render())).not.toContain(
+      'Loading your Trello boards',
+    )
+    await new Promise((resolve) => setTimeout(resolve, 500))
     expect(JSON.stringify(await view.render())).toContain(
       'Loading your Trello boards',
     )
