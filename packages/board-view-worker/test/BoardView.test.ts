@@ -1706,6 +1706,111 @@ test('ctrl+enter in the comment field posts the draft like the Post comment butt
   expect(dom).not.toContain('"value":"Thanks for the update"')
 })
 
+const attachmentUrl = (name: string): string =>
+  `https://trello.com/1/cards/one/attachments/5f0000000000000000000001/download/${name}`
+
+const pasteIntoCommentAndPost = async (
+  host: BoardHost,
+  files: readonly File[],
+): Promise<void> => {
+  const view = await openBoard(host)
+  await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
+  await flush()
+  await view.handleEvent?.({
+    name: 'board-comment-text',
+    type: 'input',
+    value: 'See ',
+  })
+  view.handleCardPaste(files, 'board-comment-text', 4, 4)
+  await flush()
+  view.handleDialogKeyDown('Enter', 'board-comment-text', true, false)
+  await flush()
+}
+
+test('pasted text and html files upload as attachments and insert links into the comment', async () => {
+  const host = createHost()
+  jest.mocked(host.addAttachment).mockResolvedValueOnce({
+    name: 'notes.txt',
+    url: attachmentUrl('notes.txt'),
+  })
+  jest.mocked(host.addComment).mockResolvedValueOnce({
+    author: 'Board member',
+    date: '',
+    text: 'See',
+  })
+  const notes = new File(['hello'], 'notes.txt', { type: 'text/plain' })
+  await pasteIntoCommentAndPost(host, [notes])
+  expect(host.addAttachment).toHaveBeenCalledWith(
+    'one',
+    notes,
+    expect.any(AbortSignal),
+  )
+  expect(host.addComment).toHaveBeenCalledWith(
+    'one',
+    `See \n\n[notes.txt](${attachmentUrl('notes.txt')})`,
+    expect.any(AbortSignal),
+  )
+})
+
+test('html files with an empty MIME type are accepted by extension', async () => {
+  const host = createHost()
+  jest
+    .mocked(host.addAttachment)
+    .mockResolvedValueOnce({ name: 'page.htm', url: attachmentUrl('page.htm') })
+  jest.mocked(host.addComment).mockResolvedValueOnce({
+    author: 'Board member',
+    date: '',
+    text: 'See',
+  })
+  const page = new File(['<p>hi</p>'], 'page.htm', { type: '' })
+  await pasteIntoCommentAndPost(host, [page])
+  expect(host.addAttachment).toHaveBeenCalledWith(
+    'one',
+    page,
+    expect.any(AbortSignal),
+  )
+  expect(host.addComment).toHaveBeenCalledWith(
+    'one',
+    `See \n\n[page.htm](${attachmentUrl('page.htm')})`,
+    expect.any(AbortSignal),
+  )
+})
+
+test('pasted images still insert image markdown', async () => {
+  const host = createHost()
+  jest.mocked(host.addAttachment).mockResolvedValueOnce({
+    name: 'photo.png',
+    url: attachmentUrl('photo.png'),
+  })
+  jest.mocked(host.addComment).mockResolvedValueOnce({
+    author: 'Board member',
+    date: '',
+    text: 'See',
+  })
+  const photo = new File([new Uint8Array([1, 2, 3])], 'photo.png', {
+    type: 'image/png',
+  })
+  await pasteIntoCommentAndPost(host, [photo])
+  expect(host.addComment).toHaveBeenCalledWith(
+    'one',
+    `See \n\n![photo.png](${attachmentUrl('photo.png')})`,
+    expect.any(AbortSignal),
+  )
+})
+
+test('pasted files of unsupported types are not uploaded', async () => {
+  const host = createHost()
+  const archive = new File(['zip'], 'archive.zip', {
+    type: 'application/zip',
+  })
+  const view = await openBoard(host)
+  await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
+  await flush()
+  view.handleCardPaste([archive], 'board-comment-text', 0, 0)
+  await flush()
+  expect(host.addAttachment).not.toHaveBeenCalled()
+})
+
 test('plain enter, empty drafts, ime composition and in-flight posts do not submit the comment', async () => {
   const host = createHost()
   const post =

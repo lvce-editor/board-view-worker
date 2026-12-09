@@ -7,6 +7,7 @@ import type {
   CardDetailFocus,
   ConnectCardDetail,
 } from './CardDetailProtocol.ts'
+import { isImageAttachmentFile } from '../BoardView/AttachmentFiles.ts'
 import { TrelloError } from '../BoardView/TrelloError.ts'
 import {
   renderCardDialog,
@@ -21,19 +22,22 @@ interface TextSelection {
   readonly start: number
 }
 
-const insertImageMarkdown = (
+const insertAttachmentMarkdown = (
   text: string,
   { end, start }: TextSelection,
   attachment: CardAttachment,
+  image: boolean,
 ): { readonly text: string; readonly selection: TextSelection } => {
   const before = text.slice(0, start)
   const after = text.slice(end)
-  const alt =
-    attachment.name.replaceAll(markdownImageAltCharacters, '') || 'Image'
+  const label =
+    attachment.name.replaceAll(markdownImageAltCharacters, '') ||
+    (image ? 'Image' : 'Attachment')
   const url = attachment.url.replaceAll('(', '%28').replaceAll(')', '%29')
   const prefix = before && !before.endsWith('\n\n') ? '\n\n' : ''
   const suffix = after && !after.startsWith('\n\n') ? '\n\n' : ''
-  const inserted = `${before}${prefix}![${alt}](${url})`
+  const markdown = image ? `![${label}](${url})` : `[${label}](${url})`
+  const inserted = `${before}${prefix}${markdown}`
   return {
     selection: { end: inserted.length, start: inserted.length },
     text: inserted + suffix + after,
@@ -294,7 +298,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       }
     }
   }
-  const uploadImages = async (
+  const uploadAttachments = async (
     files: readonly File[],
     target?: {
       readonly field: ImageDraftField
@@ -308,6 +312,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     const upload = runCardAction('upload', async (card) => {
       for (const file of files) {
         const attachment = await host.addAttachment(file)
+        const image = isImageAttachmentFile(file)
         const { details, editingCard } = state
         if (disposed || !details || editingCard?.id !== card.id) return
         const attachmentCount =
@@ -322,7 +327,12 @@ export const createCardDetail: ConnectCardDetail = (host) => {
             current === draft
               ? currentSelection
               : { end: current.length, start: current.length }
-          const insert = insertImageMarkdown(current, range, attachment)
+          const insert = insertAttachmentMarkdown(
+            current,
+            range,
+            attachment,
+            image,
+          )
           draft = insert.text
           currentSelection = insert.selection
         }
@@ -743,11 +753,11 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     else if (targetName === 'edit-card-desc' && editDescription)
       field = 'editDesc'
     if (!field) {
-      void uploadImages(files)
+      void uploadAttachments(files)
       return
     }
     const length = state[field]?.length ?? 0
-    void uploadImages(files, {
+    void uploadAttachments(files, {
       field,
       selection: {
         end: typeof selectionEnd === 'number' ? selectionEnd : length,

@@ -1084,7 +1084,7 @@ export const createTrelloClient = (
             return {
               code: 'TRELLO_INVALID_ATTACHMENT',
               message:
-                'Trello rejected this image. Check its format and size and try again.',
+                'Trello rejected this attachment. Check its format and size and try again.',
             }
           }
           return boardError(status)

@@ -1622,7 +1622,7 @@ export const testBoardSelection = async (
           } else {
             clipboardData.setData('text/plain', 'Ordinary pasted text')
             clipboardData.items.add(
-              new File(['sample'], 'notes.txt', { type: 'text/plain' }),
+              new File(['sample'], 'archive.zip', { type: 'application/zip' }),
             )
           }
           return element.dispatchEvent(
@@ -1662,17 +1662,17 @@ export const testBoardSelection = async (
     await pasteDescription(true)
     await dialog
       .getByRole('alert')
-      .filter({ hasText: 'Trello rejected this image' })
+      .filter({ hasText: 'Trello rejected this attachment' })
       .waitFor()
     await assertDescriptionFocused(
       'Description stays focused after a failed upload',
     )
-    assert.equal(uploadRequests, 1, 'Only images are uploaded')
+    assert.equal(uploadRequests, 1, 'Only supported files are uploaded')
     assert.equal(await markdownSource.inputValue(), descriptionDraft)
     await pasteDescription(true)
     await dialog
       .getByRole('status')
-      .filter({ hasText: 'Uploading images' })
+      .filter({ hasText: 'Uploading attachments' })
       .waitFor()
     assert.equal(
       await dialog.getByRole('button', { name: 'Close card' }).isDisabled(),
@@ -1693,7 +1693,7 @@ export const testBoardSelection = async (
     assert.equal(await markdownSource.inputValue(), savedDescriptionWithImage)
     await dialog
       .getByRole('status')
-      .filter({ hasText: 'Uploading images' })
+      .filter({ hasText: 'Uploading attachments' })
       .waitFor({ state: 'detached' })
     await assertDescriptionFocused('Description stays focused after an upload')
     await dialog.getByRole('button', { exact: true, name: 'Preview' }).click()
@@ -1738,7 +1738,7 @@ export const testBoardSelection = async (
     )
     const uploadingComment = dialog
       .getByRole('status')
-      .filter({ hasText: 'Uploading images' })
+      .filter({ hasText: 'Uploading attachments' })
     await uploadingComment.waitFor()
     assert.equal(await postComment.isDisabled(), true)
     releaseCommentAttachment.resolve()
