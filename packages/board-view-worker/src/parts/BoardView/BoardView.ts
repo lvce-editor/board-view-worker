@@ -67,6 +67,7 @@ const hostedBoardPath = new URL(hostedBoardUrl).pathname
 const hostedHomePath = new URL('..', hostedBoardUrl).pathname
 const boardRefreshInterval = 15_000
 const cardLoadingDelay = 300
+const boardLoadingStatusDelay = 500
 const isCardTitleBlur = (event: Readonly<ViewEvent>): boolean =>
   event.type === 'blur' && event.name === 'board-card-title'
 
@@ -471,6 +472,30 @@ export const createInstance = async (
   const shortListViewportById = new Map<string, CardViewport>()
   const notify = async (): Promise<void> => {
     if (!disposed) await context?.requestRerender()
+  }
+  let loadingStatusTimer: ReturnType<typeof setTimeout> | undefined
+  let loadingStatusVisible = false
+  const stopLoadingStatus = (): void => {
+    clearTimeout(loadingStatusTimer)
+    loadingStatusTimer = undefined
+    loadingStatusVisible = false
+  }
+  // Show the loading status only when loading takes noticeably long, so cached
+  // or fast loads render their content without a brief loading flash.
+  const syncLoadingStatus = (): boolean => {
+    const { loading } = state
+    if (!loading) {
+      stopLoadingStatus()
+      return false
+    }
+    if (!loadingStatusVisible && !loadingStatusTimer) {
+      loadingStatusTimer = setTimeout(() => {
+        loadingStatusTimer = undefined
+        loadingStatusVisible = true
+        void notify()
+      }, boardLoadingStatusDelay)
+    }
+    return loadingStatusVisible
   }
   const startDetailLoading = (): void => {
     detailLoadingTimer = setTimeout(() => {
@@ -1863,6 +1888,7 @@ export const createInstance = async (
   const instance: BoardViewInstance = {
     dispose(): void {
       cardTitleHeights.dispose()
+      stopLoadingStatus()
       disposed = true
       clearTimeout(boardRefreshTimer)
       cancel()
@@ -2090,7 +2116,7 @@ export const createInstance = async (
         revealCard(cardId)
       }
       const { css: renderedCss, dom } = render(
-        state,
+        { ...state, loadingStatusDelayed: !syncLoadingStatus() },
         getDetailDialog(),
         lists,
         listViewportById,

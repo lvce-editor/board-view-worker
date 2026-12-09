@@ -1048,6 +1048,9 @@
 .BoardStatus {
   padding: 16px 24px;
 }
+.BoardStatusPlaceholder {
+  display: none;
+}
 .BoardError {
   margin: 8px 24px;
   padding: 16px;
