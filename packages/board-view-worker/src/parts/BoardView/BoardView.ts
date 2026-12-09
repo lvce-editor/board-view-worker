@@ -57,6 +57,7 @@ import {
   type TrelloList,
   type TrelloReturnTarget,
 } from './Trello.ts'
+import { maxTrelloTextLength } from './TrelloLimits.ts'
 
 export const viewId = 'chat2.views.board'
 const connectionsPreference = 'chat2.connectedBoardIds'
@@ -1117,7 +1118,7 @@ export const createInstance = async (
       loading ||
       cardDraft.saving ||
       !cardDraft.title.trim() ||
-      cardDraft.title.trim().length > 16_384 ||
+      cardDraft.title.trim().length > maxTrelloTextLength ||
       board.lists.every((list) => list.id !== cardDraft.listId)
     )
       return

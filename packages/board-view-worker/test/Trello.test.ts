@@ -216,6 +216,40 @@ for (const [status, code] of [
   })
 }
 
+test('rejected comments explain the Trello length limit', async () => {
+  const request = requestSequence([
+    Response.json({ accessToken: 'trello-token' }),
+    Response.json({ error: 'secret upstream body' }, { status: 414 }),
+  ])
+  const client = createTrelloClient(configuration, request)
+  await expect(
+    client.addComment(
+      '507f1f77bcf86cd799439011',
+      'x',
+      new AbortController().signal,
+    ),
+  ).rejects.toMatchObject({
+    details: {
+      code: 'TRELLO_INVALID_COMMENT',
+      message:
+        'Trello rejected this comment. Check that it is at most 16,384 characters and try again.',
+    },
+  })
+})
+
+test('comment transport failures become TrelloErrors, not raw fetch errors', async () => {
+  const offline = jest
+    .fn<typeof fetch>()
+    .mockRejectedValue(new TypeError('secret upstream URL'))
+  const client = createTrelloClient(configuration, offline)
+  const { signal } = new AbortController()
+  const attempt = client.addComment('507f1f77bcf86cd799439011', 'x', signal)
+  await expect(attempt).rejects.toMatchObject({
+    details: { code: 'TRELLO_INVALID_COMMENT' },
+  })
+  await expect(attempt).rejects.not.toThrow('secret')
+})
+
 test('handles transport failures, invalid JSON and malformed board data', async () => {
   const { signal } = new AbortController()
   const offline = jest
