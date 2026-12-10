@@ -1069,16 +1069,51 @@
 }
 
 @media (max-width: 600px) {
+  /* Keep the board toolbar and columns on one compact row. */
+  .BoardView,
+  .BoardColumns {
+    overscroll-behavior: contain;
+  }
   .BoardToolbar {
-    grid-template-columns: minmax(0, 1fr) auto;
-    padding-inline: 16px;
+    position: relative;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
   }
   .BoardBreadcrumb,
   .BoardTitle {
-    grid-column: 1 / -1;
+    font-size: 16px;
   }
-  .BoardSearch {
+  .BoardTitle {
+    overflow: hidden;
+    overflow-wrap: normal;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .BoardBreadcrumb {
     grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  /* The search collapses to an icon. Focus expands it over the breadcrumb
+     without removing the breadcrumb from the keyboard order. */
+  .BoardSearch {
+    grid-column: 2;
+    grid-row: 1;
+    width: 38px;
+  }
+  .BoardSearch:not(:focus-within) .BoardSearchInput {
+    padding-inline: 36px 0;
+  }
+  .BoardSearch:focus-within {
+    position: absolute;
+    z-index: 3;
+    grid-column: auto;
+    grid-row: auto;
+    inset-block-start: 8px;
+    inset-inline: 12px 56px;
+    width: auto;
   }
   .BoardToolbar .BoardSearchResults {
     inset-inline: 0 auto;
@@ -1086,17 +1121,23 @@
     translate: none;
   }
   .BoardOverflow {
-    grid-column: 2;
-    grid-row: 2;
+    grid-column: 3;
+    grid-row: 1;
   }
   .BoardSetup {
     padding: 24px 16px;
   }
   .BoardColumns {
-    padding-inline: 16px;
+    gap: 12px;
+    padding-inline: 12px;
+    scroll-padding-inline: 12px;
+    scroll-snap-type: x proximity;
   }
+  /* Keep each column at least 270px wide: the card list needs that width
+     for measured layout. The next column peeks in from the right edge. */
   .BoardColumn {
-    flex-basis: min(280px, calc(100vw - 64px));
+    flex-basis: min(272px, calc(100vw - 96px));
+    scroll-snap-align: start;
   }
   .BoardDialogOverlay {
     padding: 12px;

@@ -2361,6 +2361,51 @@ export const testBoardSelection = async (
     assert.equal(boardUrl.search, deepLink.search)
     await directDialog.waitFor({ state: 'detached' })
     await directPage.setViewportSize({ height: 844, width: 390 })
+    // A phone keeps the board title and search in one compact toolbar row,
+    // and leaves the next column visibly peeking in for horizontal scrolling.
+    const mobileBoard = await directPage.evaluate(() => {
+      const viewportHeight = globalThis.innerHeight
+      const toolbar = document.querySelector('.BoardToolbar')
+      const columns = document.querySelector('.BoardColumns')
+      const cards = document.querySelector('.BoardCards')
+      const view = document.querySelector('.BoardView')
+      if (!toolbar || !columns || !cards || !view) {
+        throw new Error('Expected the board view, toolbar, columns and cards')
+      }
+      const visibleColumns = [...document.querySelectorAll('.BoardColumn')]
+        .map((column) => column.getBoundingClientRect())
+        .filter((rect) => rect.right > 0 && rect.left < globalThis.innerWidth)
+      const secondColumn = visibleColumns[1]
+      return {
+        cardListWidth: cards.clientWidth,
+        columnOverscroll: getComputedStyle(columns).overscrollBehaviorY,
+        peekWidth: secondColumn
+          ? Math.min(secondColumn.right, globalThis.innerWidth) -
+            Math.max(secondColumn.left, 0)
+          : 0,
+        toolbarHeight: toolbar.getBoundingClientRect().height,
+        viewportHeight,
+        viewportOverscroll: getComputedStyle(view).overscrollBehaviorY,
+      }
+    })
+    assert.ok(
+      mobileBoard.toolbarHeight <= mobileBoard.viewportHeight * 0.1,
+      `The mobile toolbar uses one compact row (${JSON.stringify(mobileBoard)})`,
+    )
+    assert.ok(
+      mobileBoard.peekWidth >= 24,
+      `The next board column peeks into a phone viewport (${JSON.stringify(mobileBoard)})`,
+    )
+    assert.ok(
+      mobileBoard.cardListWidth >= 268,
+      `Cards keep the measured layout width on a phone (${JSON.stringify(mobileBoard)})`,
+    )
+    assert.equal(mobileBoard.viewportOverscroll, 'contain')
+    assert.equal(mobileBoard.columnOverscroll, 'contain')
+    if (process.env.BOARD_MOBILE_TOOLBAR_SCREENSHOT)
+      await directPage.screenshot({
+        path: process.env.BOARD_MOBILE_TOOLBAR_SCREENSHOT,
+      })
     const breadcrumb = directPage.getByRole('navigation', {
       name: 'Breadcrumb',
     })
