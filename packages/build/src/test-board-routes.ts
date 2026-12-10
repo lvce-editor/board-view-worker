@@ -100,6 +100,18 @@ export const testBoardRoutes = async (
       const search = palette.getByRole('combobox')
       await search.fill('>Main: Close Editor')
       await palette.getByText('No Results', { exact: true }).waitFor()
+      // Process and profiling tools belong to the IDE layout.
+      for (const developerCommand of [
+        'Developer: Crash Shared Process',
+        'Developer: Open Workers View',
+      ]) {
+        await search.fill('>View: Open IDE Layout')
+        await palette
+          .getByRole('option', { name: 'View: Open IDE Layout' })
+          .waitFor()
+        await search.fill(`>${developerCommand}`)
+        await palette.getByText('No Results', { exact: true }).waitFor()
+      }
       await search.fill('>View: Open IDE Layout')
       await palette
         .getByRole('option', { name: 'View: Open IDE Layout' })
