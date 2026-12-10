@@ -1724,6 +1724,27 @@ test('newly created cards can be edited without losing existing cards', async ()
   ).toEqual(['A task', 'Edited new task'])
 })
 
+test('pressing Enter in the card title does not save a line break', async () => {
+  const host = createHost()
+  const view = await openBoard(host)
+  await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
+  await flush()
+  // The title is a textarea, so Enter reaches the worker as a trailing line break.
+  await view.handleEvent?.({
+    name: 'edit-card-name',
+    type: 'input',
+    value: 'Renamed\n',
+  })
+  view.handleDialogKeyDown('Enter', 'edit-card-name', false, false)
+  await flush()
+  expect(host.updateCard).toHaveBeenCalledWith(
+    'one',
+    'Renamed',
+    'Details',
+    expect.anything(),
+  )
+})
+
 test('comments over the Trello length limit are not sent and keep the draft', async () => {
   const host = createHost()
   const view = await openBoard(host)

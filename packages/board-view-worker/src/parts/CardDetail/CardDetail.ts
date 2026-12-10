@@ -17,6 +17,7 @@ import {
 } from './RenderCardDetail.ts'
 
 const markdownImageAltCharacters = /[[\]\\\r\n]/gu
+const lineBreaks = /[\r\n]+/gu
 
 interface TextSelection {
   readonly end: number
@@ -679,11 +680,13 @@ export const createCardDetail: ConnectCardDetail = (host) => {
         state = { ...state, editDesc: value, editError: undefined }
         break
       case 'edit-card-name':
+        // The title is a textarea so it can wrap. Enter commits the title and
+        // must not leave a line break in the saved name.
         state = {
           ...state,
           editError: undefined,
           editingTitle: true,
-          editName: value,
+          editName: value.replaceAll(lineBreaks, ''),
         }
         break
       case undefined:
