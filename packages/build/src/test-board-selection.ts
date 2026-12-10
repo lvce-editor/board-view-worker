@@ -1416,6 +1416,44 @@ export const testBoardSelection = async (
     process.stdout.write(
       'Card title places the caret on the first click: pass\n',
     )
+    assert.equal(
+      await titleInput.evaluate((element) => element.tagName),
+      'TEXTAREA',
+      'The dialog title is a textarea so a long title can wrap',
+    )
+    // Measure a long title without editing it: restore the original value afterward.
+    const titleWrap = await titleInput.evaluate(
+      (element: HTMLTextAreaElement) => {
+        const original = element.value
+        const lineHeight = Number.parseFloat(
+          getComputedStyle(element).lineHeight,
+        )
+        element.value =
+          'A very long card title that should wrap across several lines in the card dialog instead of being cut off or scrolled sideways'
+        const measure = () => ({
+          height: element.getBoundingClientRect().height,
+          lineHeight,
+          overflowsSideways: element.scrollWidth > element.clientWidth,
+        })
+        const focused = measure()
+        element.blur()
+        const unfocused = measure()
+        element.value = original
+        return { focused, unfocused }
+      },
+    )
+    for (const [state, measured] of Object.entries(titleWrap)) {
+      assert.ok(
+        measured.height > measured.lineHeight * 2,
+        `A long card title wraps across several lines when ${state === 'focused' ? 'focused' : 'not focused'}`,
+      )
+      assert.equal(
+        measured.overflowsSideways,
+        false,
+        `A long card title does not scroll sideways when ${state === 'focused' ? 'focused' : 'not focused'}`,
+      )
+    }
+    process.stdout.write('Card title wraps when long: pass\n')
     await dialog.waitFor()
     await page
       .locator('.BoardDialogOverlay')
@@ -2290,7 +2328,7 @@ export const testBoardSelection = async (
     const directTitle = directDialog.getByRole('textbox', { name: 'Title' })
     await directTitle.waitFor()
     await directPage.reload()
-    await directTitle.and(directPage.locator('input:enabled')).waitFor()
+    await directTitle.and(directPage.locator('textarea:enabled')).waitFor()
     assert.equal(await directTitle.inputValue(), 'Card with cover')
     await directTitle.fill('Renamed card')
     const savedTitle = directPage.waitForResponse(
