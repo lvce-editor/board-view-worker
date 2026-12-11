@@ -2249,3 +2249,27 @@ test.each(['complete', 'leave'])(
     }
   },
 )
+
+test('restores the description caret once after inserting a pasted image', async () => {
+  const host = createHost()
+  jest.mocked(host.addAttachment).mockResolvedValueOnce({
+    name: 'photo.png',
+    url: attachmentUrl('photo.png'),
+  })
+  const photo = new File([new Uint8Array([1, 2, 3])], 'photo.png', {
+    type: 'image/png',
+  })
+  const view = await openBoard(host)
+  await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
+  await flush()
+  await view.handleEvent?.({ name: 'board-description-edit', type: 'click' })
+  expect(view.renderSelections?.()).toEqual([])
+  view.handleCardPaste([photo], 'edit-card-desc', 0, 0)
+  await flush()
+  await flush()
+  const caret = `![photo.png](${attachmentUrl('photo.png')})`.length
+  expect(view.renderSelections?.()).toEqual([
+    { end: caret, name: 'edit-card-desc', start: caret },
+  ])
+  expect(view.renderSelections?.()).toEqual([])
+})

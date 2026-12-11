@@ -5,6 +5,7 @@ import type { TrelloCard } from '../BoardView/Trello.ts'
 import type {
   CardDetailAction,
   CardDetailFocus,
+  CardDetailSelection,
   ConnectCardDetail,
 } from './CardDetailProtocol.ts'
 import { isImageAttachmentFile } from '../BoardView/AttachmentFiles.ts'
@@ -45,38 +46,109 @@ const insertAttachmentMarkdown = (
   }
 }
 
+interface TextEdit {
+  // End of the replaced text in the old text.
+  readonly deleteEnd: number
+  // End of the replacement in the new text.
+  readonly insertEnd: number
+  readonly start: number
+}
+
+// Locate the single contiguous edit between two texts. A pure insertion or
+// deletion next to equal characters has several valid positions; prefer the
+// one closest to the known caret.
+const diffText = (before: string, after: string, caret: number): TextEdit => {
+  const shortest = Math.min(before.length, after.length)
+  let prefix = 0
+  while (prefix < shortest && before[prefix] === after[prefix]) prefix++
+  let suffix = 0
+  while (
+    suffix < shortest &&
+    before[before.length - 1 - suffix] === after[after.length - 1 - suffix]
+  )
+    suffix++
+  const lowest = shortest - suffix
+  if (lowest > prefix) {
+    return {
+      deleteEnd: before.length - suffix,
+      insertEnd: after.length - suffix,
+      start: prefix,
+    }
+  }
+  const start = Math.min(Math.max(caret, lowest), prefix)
+  return {
+    deleteEnd: start + before.length - shortest,
+    insertEnd: start + after.length - shortest,
+    start,
+  }
+}
+
 // Map a selection captured in `before` onto `after`, which differs by a single
 // contiguous edit (one input event while an upload was running).
 export const mapTextSelection = (
   before: string,
   after: string,
   selection: TextSelection,
+  caret = selection.end,
 ): TextSelection => {
   if (before === after) return selection
-  const shortest = Math.min(before.length, after.length)
-  let prefix = 0
-  while (prefix < shortest && before[prefix] === after[prefix]) prefix++
-  let suffix = 0
-  while (
-    suffix < shortest - prefix &&
-    before[before.length - 1 - suffix] === after[after.length - 1 - suffix]
-  )
-    suffix++
+  const edit = diffText(before, after, caret)
   const { end, start } = selection
   // The edit is after the selection.
-  if (end <= prefix) return selection
+  if (end <= edit.start) return selection
   // The edit is before the selection.
-  if (start >= before.length - suffix) {
+  if (start >= edit.deleteEnd) {
     const delta = after.length - before.length
     return { end: end + delta, start: start + delta }
   }
   // The edit replaced the selection: insert where that edit ended.
-  const caret = after.length - suffix
-  return { end: caret, start: caret }
+  return { end: edit.insertEnd, start: edit.insertEnd }
+}
+
+type ImageDraftField = 'commentDraft' | 'editDesc'
+
+const textAreaNames: Readonly<Record<ImageDraftField, string>> = {
+  commentDraft: 'board-comment-text',
+  editDesc: 'edit-card-desc',
+}
+
+// Where pasted attachments go, kept in sync with typing during the upload.
+// `caret` estimates the user's caret: the end of their latest edit.
+interface UploadAnchor {
+  caret: TextSelection | undefined
+  readonly field: ImageDraftField
+  selection: TextSelection
+  text: string
+}
+
+// Insert an uploaded attachment at the anchor. The caret to restore stays
+// where the user is typing, otherwise it goes after the inserted link.
+const insertAtAnchor = (
+  anchor: Readonly<UploadAnchor>,
+  attachment: CardAttachment,
+  image: boolean,
+): UploadAnchor & { readonly restoreCaret: TextSelection } => {
+  const { caret, selection, text } = anchor
+  const insert = insertAttachmentMarkdown(text, selection, attachment, image)
+  const delta = insert.text.length - text.length
+  const mapCaret = (offset: number): number => {
+    if (offset <= selection.start) return offset
+    if (offset >= selection.end) return offset + delta
+    return insert.selection.start
+  }
+  const nextCaret = caret
+    ? { end: mapCaret(caret.end), start: mapCaret(caret.start) }
+    : insert.selection
+  return {
+    caret: caret && nextCaret,
+    field: anchor.field,
+    restoreCaret: nextCaret,
+    selection: insert.selection,
+    text: insert.text,
+  }
 }
 
 export const createCardDetail: ConnectCardDetail = (host) => {
-  type ImageDraftField = 'commentDraft' | 'editDesc'
   let state: CardDetailState = { lists: [] }
   let publishedState: CardDetailState | undefined
   let disposed = false
@@ -86,20 +158,20 @@ export const createCardDetail: ConnectCardDetail = (host) => {
   let cardSave: Promise<boolean> | undefined
   let focus: CardDetailFocus
   let imagePreviewFocus: string | undefined
-  // Where pasted attachments go, kept in sync with typing during the upload.
-  let uploadAnchor:
-    | {
-        readonly field: ImageDraftField
-        selection: TextSelection
-        text: string
-      }
-    | undefined
+  // Restores the caret after the worker changes a textarea value.
+  let pendingSelection: CardDetailSelection | undefined
+  let uploadAnchor: UploadAnchor | undefined
   const moveUploadAnchor = (field: ImageDraftField, text: string): void => {
-    if (uploadAnchor?.field !== field) return
+    if (uploadAnchor?.field !== field || uploadAnchor.text === text) return
+    const { caret, selection } = uploadAnchor
+    const previousCaret = (caret ?? selection).end
+    const { insertEnd } = diffText(uploadAnchor.text, text, previousCaret)
+    uploadAnchor.caret = { end: insertEnd, start: insertEnd }
     uploadAnchor.selection = mapTextSelection(
       uploadAnchor.text,
       text,
-      uploadAnchor.selection,
+      selection,
+      previousCaret,
     )
     uploadAnchor.text = text
   }
@@ -133,7 +205,9 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       focus,
       imagePreviewFocus,
       saving: Boolean(savingCard),
+      selection: pendingSelection,
     })
+    pendingSelection = undefined
   }
   const prepareDescription = async (
     text: string,
@@ -355,7 +429,8 @@ export const createCardDetail: ConnectCardDetail = (host) => {
   ): Promise<void> => {
     const { details, detailsError } = state
     if (attachmentUpload || !details || detailsError) return
-    const anchor = target && {
+    const anchor: UploadAnchor | undefined = target && {
+      caret: undefined,
       field: target.field,
       selection: target.selection,
       text: state[target.field] || '',
@@ -372,20 +447,22 @@ export const createCardDetail: ConnectCardDetail = (host) => {
             editingCard.attachmentCount ?? 0,
             details.attachments.length,
           ) + 1
-        let draft = ''
         if (anchor) {
           // Keep the pasted position when the user kept typing during the upload.
           moveUploadAnchor(anchor.field, state[anchor.field] || '')
-          const insert = insertAttachmentMarkdown(
-            anchor.text,
-            anchor.selection,
+          const { caret, restoreCaret, selection, text } = insertAtAnchor(
+            anchor,
             attachment,
             image,
           )
-          draft = insert.text
-          anchor.text = insert.text
-          anchor.selection = insert.selection
+          Object.assign(anchor, { caret, selection, text })
+          if (editDescription || anchor.field === 'commentDraft')
+            pendingSelection = {
+              name: textAreaNames[anchor.field],
+              ...restoreCaret,
+            }
         }
+        const draft = anchor?.text ?? ''
         host.applyChange({ attachmentCount })
         state = {
           ...state,
