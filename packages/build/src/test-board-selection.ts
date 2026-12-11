@@ -1293,6 +1293,8 @@ export const testBoardSelection = async (
       dataset.descriptionOverwrites = '0'
     })
     const caretOffset = '# Card'.length
+    // Editing focuses the description after it renders.
+    await descriptionSource.and(page.locator(':focus')).waitFor()
     await descriptionSource.evaluate(
       (element: HTMLTextAreaElement, offset) =>
         element.setSelectionRange(offset, offset),
