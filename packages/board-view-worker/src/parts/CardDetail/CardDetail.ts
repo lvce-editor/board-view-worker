@@ -45,6 +45,36 @@ const insertAttachmentMarkdown = (
   }
 }
 
+// Map a selection captured in `before` onto `after`, which differs by a single
+// contiguous edit (one input event while an upload was running).
+export const mapTextSelection = (
+  before: string,
+  after: string,
+  selection: TextSelection,
+): TextSelection => {
+  if (before === after) return selection
+  const shortest = Math.min(before.length, after.length)
+  let prefix = 0
+  while (prefix < shortest && before[prefix] === after[prefix]) prefix++
+  let suffix = 0
+  while (
+    suffix < shortest - prefix &&
+    before[before.length - 1 - suffix] === after[after.length - 1 - suffix]
+  )
+    suffix++
+  const { end, start } = selection
+  // The edit is after the selection.
+  if (end <= prefix) return selection
+  // The edit is before the selection.
+  if (start >= before.length - suffix) {
+    const delta = after.length - before.length
+    return { end: end + delta, start: start + delta }
+  }
+  // The edit replaced the selection: insert where that edit ended.
+  const caret = after.length - suffix
+  return { end: caret, start: caret }
+}
+
 export const createCardDetail: ConnectCardDetail = (host) => {
   type ImageDraftField = 'commentDraft' | 'editDesc'
   let state: CardDetailState = { lists: [] }
@@ -56,6 +86,23 @@ export const createCardDetail: ConnectCardDetail = (host) => {
   let cardSave: Promise<boolean> | undefined
   let focus: CardDetailFocus
   let imagePreviewFocus: string | undefined
+  // Where pasted attachments go, kept in sync with typing during the upload.
+  let uploadAnchor:
+    | {
+        readonly field: ImageDraftField
+        selection: TextSelection
+        text: string
+      }
+    | undefined
+  const moveUploadAnchor = (field: ImageDraftField, text: string): void => {
+    if (uploadAnchor?.field !== field) return
+    uploadAnchor.selection = mapTextSelection(
+      uploadAnchor.text,
+      text,
+      uploadAnchor.selection,
+    )
+    uploadAnchor.text = text
+  }
   const notify = (): void => {
     if (disposed || publishedState === state) return
     publishedState = state
@@ -308,34 +355,36 @@ export const createCardDetail: ConnectCardDetail = (host) => {
   ): Promise<void> => {
     const { details, detailsError } = state
     if (attachmentUpload || !details || detailsError) return
-    let draft = target ? state[target.field] || '' : ''
-    let currentSelection = target?.selection
+    const anchor = target && {
+      field: target.field,
+      selection: target.selection,
+      text: state[target.field] || '',
+    }
+    uploadAnchor = anchor
     const upload = runCardAction('upload', async (card) => {
       for (const file of files) {
         const attachment = await host.addAttachment(file)
         const image = isImageAttachmentFile(file)
-        const { details, editingCard } = state
+        const { details, editDescription, editingCard } = state
         if (disposed || !details || editingCard?.id !== card.id) return
         const attachmentCount =
           Math.max(
             editingCard.attachmentCount ?? 0,
             details.attachments.length,
           ) + 1
-        if (target && currentSelection) {
-          const current = state[target.field] || ''
-          // Preserve typing during the upload if the captured selection is stale.
-          const range =
-            current === draft
-              ? currentSelection
-              : { end: current.length, start: current.length }
+        let draft = ''
+        if (anchor) {
+          // Keep the pasted position when the user kept typing during the upload.
+          moveUploadAnchor(anchor.field, state[anchor.field] || '')
           const insert = insertAttachmentMarkdown(
-            current,
-            range,
+            anchor.text,
+            anchor.selection,
             attachment,
             image,
           )
           draft = insert.text
-          currentSelection = insert.selection
+          anchor.text = insert.text
+          anchor.selection = insert.selection
         }
         host.applyChange({ attachmentCount })
         state = {
@@ -345,10 +394,14 @@ export const createCardDetail: ConnectCardDetail = (host) => {
             attachments: [...details.attachments, attachment],
           },
           editingCard: { ...editingCard, attachmentCount },
-          ...(target && {
-            [target.field]: draft,
-            [target.field === 'commentDraft' ? 'commentError' : 'editError']:
-              undefined,
+          ...(anchor?.field === 'commentDraft' && {
+            commentDraft: draft,
+            commentError: undefined,
+          }),
+          ...(anchor?.field === 'editDesc' && {
+            editDesc: draft,
+            editError: undefined,
+            ...(editDescription && { editDescValue: draft }),
           }),
         }
         notify()
@@ -359,6 +412,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       await upload
     } finally {
       if (attachmentUpload === upload) attachmentUpload = undefined
+      if (uploadAnchor === anchor) uploadAnchor = undefined
     }
   }
   const copyCardLink = (): Promise<void> =>
@@ -398,9 +452,11 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     loading: boolean,
     preview?: Awaited<ReturnType<typeof prepareDescription>>,
   ): void => {
-    const { details: previousDetails, editDesc } = state
+    const { details: previousDetails, editDesc, editDescription } = state
     const firstDetails = !previousDetails
-    const descriptionChanged = firstDetails || editDesc !== details.desc
+    // A refresh while editing must not replace the user's unsaved draft.
+    const nextDesc = editDescription ? (editDesc ?? '') : details.desc
+    const descriptionChanged = firstDetails || editDesc !== nextDesc
     if (descriptionChanged) {
       descriptionGeneration++
       pendingDescriptionKey = undefined
@@ -409,7 +465,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       ...state,
       details,
       detailsLoading: loading,
-      editDesc: details.desc,
+      editDesc: nextDesc,
       ...(descriptionChanged && {
         descriptionError: undefined,
         descriptionRendering: false,
@@ -532,7 +588,11 @@ export const createCardDetail: ConnectCardDetail = (host) => {
   const handleDescriptionClick = (name: string | undefined): boolean => {
     if (name === 'board-description-edit') {
       const { editDesc, editDescription } = state
-      state = { ...state, editDescription: !editDescription }
+      state = {
+        ...state,
+        editDescription: !editDescription,
+        editDescValue: editDescription ? undefined : (editDesc ?? ''),
+      }
       if (editDescription) {
         void saveCard()
         void renderDescription(editDesc || '')
@@ -670,12 +730,17 @@ export const createCardDetail: ConnectCardDetail = (host) => {
         void moveCardToList(value)
         break
       case 'board-comment-text':
-        if (!postingComment)
+        if (!postingComment) {
+          moveUploadAnchor('commentDraft', value)
           state = { ...state, commentDraft: value, commentError: undefined }
+        }
         break
       case 'edit-card-desc':
+        // The textarea already shows this value; rendering it again could
+        // overwrite newer keystrokes that are still in flight.
         descriptionGeneration++
         pendingDescriptionKey = undefined
+        moveUploadAnchor('editDesc', value)
         state = { ...state, editDesc: value, editError: undefined }
         break
       case 'edit-card-name':

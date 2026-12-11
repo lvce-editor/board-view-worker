@@ -47,6 +47,10 @@ export interface CardDetailState {
   readonly detailsLoading?: boolean
   readonly editDesc?: string
   readonly editDescription?: boolean
+  // The value the worker last wrote into the description textarea. Typed text
+  // already lives in the DOM and only updates `editDesc`, so stale renders never
+  // overwrite newer keystrokes (which would move the caret to the end).
+  readonly editDescValue?: string | undefined
   readonly editError?: string | undefined
   readonly editingCard?: TrelloCard | undefined
   readonly editingTitle?: boolean
@@ -482,8 +486,9 @@ export const renderCardDialog = (
     details,
     detailsError,
     detailsLoading,
-    editDesc,
+    editDesc = '',
     editDescription,
+    editDescValue = editDesc,
     editError,
     editingCard,
     editName,
@@ -510,7 +515,7 @@ export const renderCardDialog = (
           name: 'edit-card-desc',
           onInput: EventHandlers.handleInput,
           type: VirtualDomElements.TextArea,
-          value: editDesc || '',
+          value: editDescValue,
         },
       ]
     : renderDescriptionPreview(state)
