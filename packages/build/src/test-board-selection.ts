@@ -1264,14 +1264,65 @@ export const testBoardSelection = async (
       'button',
     )
     await descriptionEdit.click()
-    assert.equal(
-      await dialog
-        .getByRole('textbox', { name: 'Markdown source' })
-        .inputValue(),
-      description,
+    const descriptionSource = dialog.getByRole('textbox', {
+      name: 'Markdown source',
+    })
+    assert.equal(await descriptionSource.inputValue(), description)
+    // Record every value the worker writes over the user's text. Writing a
+    // value older than the DOM moves the caret to the end.
+    await descriptionSource.evaluate((element: HTMLTextAreaElement) => {
+      const property = Object.getOwnPropertyDescriptor(
+        HTMLTextAreaElement.prototype,
+        'value',
+      )
+      if (!property?.get || !property.set) throw new Error('No value property')
+      const { get, set } = property
+      const { dataset } = document.documentElement
+      let overwrites = 0
+      Object.defineProperty(element, 'value', {
+        configurable: true,
+        get(this: HTMLTextAreaElement): string {
+          return get.call(this)
+        },
+        set(this: HTMLTextAreaElement, value: string): void {
+          if (value !== get.call(this)) overwrites++
+          dataset.descriptionOverwrites = String(overwrites)
+          set.call(this, value)
+        },
+      })
+      dataset.descriptionOverwrites = '0'
+    })
+    const caretOffset = '# Card'.length
+    await descriptionSource.evaluate(
+      (element: HTMLTextAreaElement, offset) =>
+        element.setSelectionRange(offset, offset),
+      caretOffset,
+    )
+    const typedText = ' typed quickly in the middle'
+    await page.keyboard.type(typedText)
+    for (const _ of typedText) await page.keyboard.press('Backspace')
+    assert.deepEqual(
+      await descriptionSource.evaluate((element: HTMLTextAreaElement) => [
+        element.value,
+        element.selectionStart,
+        element.selectionEnd,
+      ]),
+      [description, caretOffset, caretOffset],
+      'Typing in the middle of the description keeps the caret there',
     )
     assert.deepEqual(moveRequests, [])
     await dialog.getByRole('button', { exact: true, name: 'Preview' }).click()
+    await descriptionSource.waitFor({ state: 'detached' })
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.dataset.descriptionOverwrites,
+      ),
+      '0',
+      'Typed description text is never overwritten by stale renders',
+    )
+    process.stdout.write(
+      'Card description keeps the caret while typing quickly: pass\n',
+    )
     const designAttachment = dialog.getByRole('link', {
       exact: true,
       name: 'design.png',
