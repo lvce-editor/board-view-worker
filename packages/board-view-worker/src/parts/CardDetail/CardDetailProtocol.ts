@@ -15,12 +15,20 @@ export interface CardDetailFocus {
   readonly focusImagePreview: boolean
 }
 
+export interface CardDetailSelection {
+  readonly end: number
+  readonly name: string
+  readonly start: number
+}
+
 export interface CardDetailFrame {
   readonly busy: boolean
   readonly dialog: Node | undefined
   readonly focus: CardDetailFocus
   readonly imagePreviewFocus: string | undefined
   readonly saving: boolean
+  // A caret to restore after this frame changes a textarea value.
+  readonly selection: CardDetailSelection | undefined
 }
 
 export type CardDetailAction =

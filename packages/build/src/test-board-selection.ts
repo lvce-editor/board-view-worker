@@ -1744,6 +1744,19 @@ export const testBoardSelection = async (
     const savedDescriptionWithImage =
       beforeSelection + pastedMarkdown + afterSelection
     assert.equal(await markdownSource.inputValue(), savedDescriptionWithImage)
+    const caretAfterImage = (beforeSelection + pastedMarkdown).length
+    await page.waitForFunction(
+      (caret) => {
+        const element = document.querySelector<HTMLTextAreaElement>(
+          '[name="edit-card-desc"]',
+        )
+        return (
+          element?.selectionStart === caret && element.selectionEnd === caret
+        )
+      },
+      caretAfterImage,
+      { timeout: 5000 },
+    )
     await dialog
       .getByRole('status')
       .filter({ hasText: 'Uploading attachments' })

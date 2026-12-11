@@ -30,6 +30,7 @@ interface DescriptionEditor {
   readonly host: CardDetailHost
   readonly input: (value: string) => Promise<void>
   readonly lastDialog: () => Node
+  readonly lastSelection: () => CardDetailFrame['selection']
 }
 
 const openDescriptionEditor = async (): Promise<DescriptionEditor> => {
@@ -88,7 +89,9 @@ const openDescriptionEditor = async (): Promise<DescriptionEditor> => {
     event: { name: 'board-description-edit', type: 'click' },
     type: 'event',
   })
-  return { dispatch, host, input, lastDialog }
+  const lastSelection = (): CardDetailFrame['selection'] =>
+    frames.findLast(({ selection }) => selection)?.selection
+  return { dispatch, host, input, lastDialog, lastSelection }
 }
 
 const getDescriptionValue = (dialog: Node): unknown =>
@@ -137,7 +140,8 @@ test('a background refresh keeps the description draft and caret', async () => {
 })
 
 test('an image pasted while typing is inserted at the pasted position', async () => {
-  const { dispatch, host, input, lastDialog } = await openDescriptionEditor()
+  const { dispatch, host, input, lastDialog, lastSelection } =
+    await openDescriptionEditor()
   const upload = Promise.withResolvers<CardAttachment>()
   jest.mocked(host.addAttachment).mockReturnValueOnce(upload.promise)
   await input('Hello world')
@@ -153,18 +157,76 @@ test('an image pasted while typing is inserted at the pasted position', async ()
   })
   // Keep typing while the upload is running.
   await input('Hello world, and more')
-  await input('Hi, Hello world, and more')
+  await input('Oh, Hello world, and more')
   expect(getValuePatches(beforePaste, lastDialog())).toEqual([])
   const uploading = lastDialog()
   upload.resolve({ name: 'photo.png', url: 'https://trello.test/photo.png' })
   await flush()
   await flush()
   const expected =
-    'Hi, Hello\n\n![photo.png](https://trello.test/photo.png)\n\n world, and more'
+    'Oh, Hello\n\n![photo.png](https://trello.test/photo.png)\n\n world, and more'
   expect(getDescriptionValue(lastDialog())).toBe(expected)
   expect(getValuePatches(uploading, lastDialog())).toEqual([
     expect.objectContaining({ key: 'value', value: expected }),
   ])
+  // The caret stays after the text typed last instead of moving to the end.
+  expect(lastSelection()).toEqual({
+    end: 'Oh, '.length,
+    name: 'edit-card-desc',
+    start: 'Oh, '.length,
+  })
+})
+
+test('the caret follows an image inserted at the pasted position', async () => {
+  const { dispatch, host, input, lastSelection } = await openDescriptionEditor()
+  jest.mocked(host.addAttachment).mockResolvedValueOnce({
+    name: 'photo.png',
+    url: 'https://trello.test/photo.png',
+  })
+  await input('Hello world')
+  await dispatch({
+    files: [
+      new File([new Uint8Array([1])], 'photo.png', { type: 'image/png' }),
+    ],
+    selectionEnd: 5,
+    selectionStart: 5,
+    targetName: 'edit-card-desc',
+    type: 'paste',
+  })
+  await flush()
+  const caret = 'Hello\n\n![photo.png](https://trello.test/photo.png)'.length
+  expect(lastSelection()).toEqual({
+    end: caret,
+    name: 'edit-card-desc',
+    start: caret,
+  })
+})
+
+test('the caret follows typing after the pasted position', async () => {
+  const { dispatch, host, input, lastSelection } = await openDescriptionEditor()
+  const upload = Promise.withResolvers<CardAttachment>()
+  jest.mocked(host.addAttachment).mockReturnValueOnce(upload.promise)
+  await input('Hello world')
+  await dispatch({
+    files: [
+      new File([new Uint8Array([1])], 'photo.png', { type: 'image/png' }),
+    ],
+    selectionEnd: 5,
+    selectionStart: 5,
+    targetName: 'edit-card-desc',
+    type: 'paste',
+  })
+  await input('Hello there world')
+  upload.resolve({ name: 'photo.png', url: 'https://trello.test/photo.png' })
+  await flush()
+  await flush()
+  const caret = 'Hello\n\n![photo.png](https://trello.test/photo.png)\n\n there'
+    .length
+  expect(lastSelection()).toEqual({
+    end: caret,
+    name: 'edit-card-desc',
+    start: caret,
+  })
 })
 
 test('maps a pasted selection through edits made during an upload', () => {

@@ -445,6 +445,7 @@ export const createInstance = async (
     focusImagePreview: false,
   }
   let detailFrame: CardDetailFrame | undefined
+  let detailSelection: CardDetailFrame['selection']
   let detailLoadingTimer: ReturnType<typeof setTimeout> | undefined
   let detailLoadingVisible = false
   let detailSession:
@@ -513,6 +514,7 @@ export const createInstance = async (
     const session = detailSession
     detailSession = undefined
     detailFrame = undefined
+    detailSelection = undefined
     stopDetailLoading()
     detailStartupFailed = false
     if (!session) {
@@ -1423,6 +1425,7 @@ export const createInstance = async (
         else if (detailFrame?.dialog) startDetailLoading()
         detailFrame = frame
         detailFocus = frame.focus
+        if (frame.selection) detailSelection = frame.selection
         void notify()
       },
       renderDescriptionMarkdown: host.renderDescriptionMarkdown,
@@ -2142,6 +2145,11 @@ export const createInstance = async (
       const position = scrollPosition
       scrollPosition = []
       return position
+    },
+    renderSelections() {
+      const selection = detailSelection
+      detailSelection = undefined
+      return selection ? [selection] : []
     },
     renderTitle: (): string => {
       const { board } = state
