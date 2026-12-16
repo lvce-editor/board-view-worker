@@ -1725,6 +1725,48 @@ test('newly created cards can be edited without losing existing cards', async ()
   ).toEqual(['A task', 'Edited new task'])
 })
 
+test('pressing Enter in the card title saves once and moves focus to the card dialog', async () => {
+  const host = createHost()
+  const view = await openBoard(host)
+  await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
+  await flush()
+  await view.handleEvent?.({
+    name: 'edit-card-name',
+    type: 'input',
+    value: '  Renamed by Enter  ',
+  })
+  const previous = view.getContext?.() || {}
+  view.handleDialogKeyDown('Enter', 'edit-card-name', false, false)
+  await flush()
+  expect(host.updateCard).toHaveBeenCalledTimes(1)
+  expect(host.updateCard).toHaveBeenCalledWith(
+    'one',
+    'Renamed by Enter',
+    expect.anything(),
+    expect.anything(),
+  )
+  expect(view.renderFocus?.(previous, view.getContext?.() || {})).toBe(
+    '[role="dialog"]',
+  )
+  await view.handleEvent?.({ name: 'edit-card-name', type: 'blur' })
+  await flush()
+  expect(host.updateCard).toHaveBeenCalledTimes(1)
+})
+
+test('pressing Enter in an unchanged card title still moves focus to the card dialog', async () => {
+  const host = createHost()
+  const view = await openBoard(host)
+  await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
+  await flush()
+  const previous = view.getContext?.() || {}
+  view.handleDialogKeyDown('Enter', 'edit-card-name', false, false)
+  await flush()
+  expect(host.updateCard).not.toHaveBeenCalled()
+  expect(view.renderFocus?.(previous, view.getContext?.() || {})).toBe(
+    '[role="dialog"]',
+  )
+})
+
 test('comments over the Trello length limit are not sent and keep the draft', async () => {
   const host = createHost()
   const view = await openBoard(host)

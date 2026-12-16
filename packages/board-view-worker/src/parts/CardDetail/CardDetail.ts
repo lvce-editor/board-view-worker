@@ -1093,6 +1093,13 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       void postComment()
     } else if (targetName === 'edit-card-name') {
       finishTitleEdit()
+      // Move focus to the card dialog so the title input is no longer focused,
+      // which signals that the title has been or will be saved. This applies
+      // even when the title is unchanged, so the state is replaced to publish
+      // the new focus flag.
+      focus = { ...focus, focusEditor: !focus.focusEditor }
+      state = { ...state }
+      notify()
     }
   }
   const handlePaste = ({
