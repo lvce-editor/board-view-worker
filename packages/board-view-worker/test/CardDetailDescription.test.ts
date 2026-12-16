@@ -368,6 +368,25 @@ test('deleting an optimistic placeholder leaves no link when the upload finishes
   expect(getDescriptionValue(lastDialog())).toBe('Hello world!')
 })
 
+test('a failed upload restores the text the pasted image replaced', async () => {
+  const { dispatch, host, input, lastDialog } = await openDescriptionEditor({
+    optimisticImageUpload: true,
+  })
+  jest
+    .mocked(host.addAttachment)
+    .mockRejectedValueOnce(new Error('Upload failed'))
+  await input('Hello world')
+  await dispatch({
+    files: [imageFile('photo.png')],
+    selectionEnd: 5,
+    selectionStart: 0,
+    targetName: 'edit-card-desc',
+    type: 'paste',
+  })
+  await flush()
+  expect(getDescriptionValue(lastDialog())).toBe('Hello world')
+})
+
 test('a paste refused by a running card action leaves no placeholder', async () => {
   const { dispatch, host, input, lastDialog } = await openDescriptionEditor({
     optimisticImageUpload: true,

@@ -201,22 +201,32 @@ const insertPlaceholder = (
   return restore
 }
 
-// Replace the placeholder with its link, or remove it when there is no link.
+// A placeholder stands in for the text it replaced (the pasted selection).
+interface PendingPlaceholder {
+  readonly placeholder: string
+  readonly replaced: string
+}
+
+// Replace the placeholder with its link. Without a link, the placeholder gives
+// back the text it replaced, as if the paste had never happened.
 // Returns undefined when the user already deleted the placeholder.
 const settlePlaceholder = (
   anchor: Readonly<UploadAnchor>,
   placeholder: string,
-  markdown?: string,
+  markdown: string | undefined,
+  replaced: string,
 ): TextSelection | undefined => {
   const start = anchor.text.indexOf(placeholder)
   if (start === -1) return undefined
   const end = start + placeholder.length
+  if (markdown === undefined)
+    return spliceAnchor(anchor, start, end, replaced, start + replaced.length)
   const before = anchor.text.slice(0, start)
   const after = anchor.text.slice(end)
-  const prefix = markdown && before && !before.endsWith('\n\n') ? '\n\n' : ''
-  const suffix = markdown && after && !after.startsWith('\n\n') ? '\n\n' : ''
-  const link = markdown ? `${prefix}${markdown}${suffix}` : ''
-  const restoreAt = start + prefix.length + (markdown ?? '').length
+  const prefix = before && !before.endsWith('\n\n') ? '\n\n' : ''
+  const suffix = after && !after.startsWith('\n\n') ? '\n\n' : ''
+  const link = `${prefix}${markdown}${suffix}`
+  const restoreAt = start + prefix.length + markdown.length
   return spliceAnchor(anchor, start, end, link, restoreAt)
 }
 
@@ -310,12 +320,13 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     card: TrelloCard,
     anchor: Readonly<UploadAnchor>,
     placeholder: string,
-    markdown?: string,
+    markdown: string | undefined,
+    replaced = '',
   ): void => {
     const { editingCard } = state
     if (disposed || editingCard?.id !== card.id) return
     moveUploadAnchor(anchor.field, state[anchor.field] || '')
-    const restore = settlePlaceholder(anchor, placeholder, markdown)
+    const restore = settlePlaceholder(anchor, placeholder, markdown, replaced)
     if (!restore) return
     syncAnchorDraft(anchor, restore)
     notify()
@@ -341,14 +352,23 @@ export const createCardDetail: ConnectCardDetail = (host) => {
   // Show placeholders at the pasted position before the upload starts.
   const showPlaceholders = (
     anchor: Readonly<UploadAnchor> | undefined,
-    placeholders: readonly string[] | undefined,
-  ): void => {
-    if (!anchor || !placeholders) return
+    count: number,
+  ): readonly PendingPlaceholder[] => {
+    if (!anchor || count === 0) return []
+    const pending: PendingPlaceholder[] = []
     let restore: TextSelection | undefined
-    for (const placeholder of placeholders)
+    for (let index = 0; index < count; index++) {
+      const { end, start } = anchor.selection
+      const placeholder = createUploadPlaceholder()
+      pending.push({
+        placeholder,
+        replaced: anchor.text.slice(start, end),
+      })
       restore = insertPlaceholder(anchor, placeholder)
+    }
     if (restore) syncAnchorDraft(anchor, restore)
     notify()
+    return pending
   }
   const placeUploadedLink = (
     card: TrelloCard,
@@ -603,15 +623,12 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     uploadAnchor = anchor
     // With the optimistic setting, each pasted file shows a placeholder at the
     // pasted position right away; the upload later replaces it.
-    const placeholders =
-      anchor && optimisticImageUpload
-        ? files.map(() => createUploadPlaceholder())
-        : undefined
+    const placeholderCount = anchor && optimisticImageUpload ? files.length : 0
     // Placeholders that no finished upload has replaced yet.
-    const unsettled = [...(placeholders ?? [])]
+    const unsettled: PendingPlaceholder[] = []
     const upload = runCardAction('upload', async (card) => {
       // Insert only once the action runs, so a refused action leaves no placeholder.
-      showPlaceholders(anchor, placeholders)
+      unsettled.push(...showPlaceholders(anchor, placeholderCount))
       try {
         for (const file of files) {
           const attachment = await host.addAttachment(file)
@@ -624,7 +641,13 @@ export const createCardDetail: ConnectCardDetail = (host) => {
               details.attachments.length,
             ) + 1
           if (anchor)
-            placeUploadedLink(card, anchor, unsettled[0], attachment, image)
+            placeUploadedLink(
+              card,
+              anchor,
+              unsettled[0]?.placeholder,
+              attachment,
+              image,
+            )
           unsettled.shift()
           const draft = anchor?.text ?? ''
           host.applyChange({ attachmentCount })
@@ -650,8 +673,14 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       } finally {
         // A failed, skipped or abandoned upload must not leave its placeholder.
         if (anchor)
-          for (const placeholder of unsettled)
-            settleUploadPlaceholder(card, anchor, placeholder)
+          for (const { placeholder, replaced } of unsettled)
+            settleUploadPlaceholder(
+              card,
+              anchor,
+              placeholder,
+              undefined,
+              replaced,
+            )
       }
     })
     attachmentUpload = upload
