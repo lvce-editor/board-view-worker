@@ -966,13 +966,20 @@
 }
 .BoardDialogTitleInput {
   display: block;
+  field-sizing: content;
   padding: 4px 8px;
   border-radius: 4px;
+  font-size: 26px;
+  font-weight: bold;
+  line-height: 1.25;
+  max-height: min(10lh, 35vh);
+  overflow-wrap: anywhere;
+  overflow-y: auto;
+  resize: none;
 }
 .BoardDialogTitleInput:not(:focus) {
   border-color: transparent;
   background: transparent;
-  text-overflow: ellipsis;
 }
 .BoardDialogTitleInput:enabled:not(:focus):hover {
   background: var(--BoardHover);
