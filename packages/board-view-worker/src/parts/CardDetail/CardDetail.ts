@@ -24,6 +24,17 @@ interface TextSelection {
   readonly start: number
 }
 
+const attachmentMarkdown = (
+  attachment: CardAttachment,
+  image: boolean,
+): string => {
+  const label =
+    attachment.name.replaceAll(markdownImageAltCharacters, '') ||
+    (image ? 'Image' : 'Attachment')
+  const url = attachment.url.replaceAll('(', '%28').replaceAll(')', '%29')
+  return image ? `![${label}](${url})` : `[${label}](${url})`
+}
+
 const insertAttachmentMarkdown = (
   text: string,
   { end, start }: TextSelection,
@@ -32,13 +43,9 @@ const insertAttachmentMarkdown = (
 ): { readonly text: string; readonly selection: TextSelection } => {
   const before = text.slice(0, start)
   const after = text.slice(end)
-  const label =
-    attachment.name.replaceAll(markdownImageAltCharacters, '') ||
-    (image ? 'Image' : 'Attachment')
-  const url = attachment.url.replaceAll('(', '%28').replaceAll(')', '%29')
   const prefix = before && !before.endsWith('\n\n') ? '\n\n' : ''
   const suffix = after && !after.startsWith('\n\n') ? '\n\n' : ''
-  const markdown = image ? `![${label}](${url})` : `[${label}](${url})`
+  const markdown = attachmentMarkdown(attachment, image)
   const inserted = `${before}${prefix}${markdown}`
   return {
     selection: { end: inserted.length, start: inserted.length },
@@ -148,6 +155,71 @@ const insertAtAnchor = (
   }
 }
 
+const createUploadPlaceholder = (): string =>
+  `<image-upload id="${crypto.randomUUID()}">`
+
+// Replace [start, end) of the anchor draft. Typing the user already made keeps
+// its place; without it the caret goes to `restoreAt`.
+const spliceAnchor = (
+  anchor: Readonly<UploadAnchor>,
+  start: number,
+  end: number,
+  replacement: string,
+  restoreAt: number,
+): TextSelection => {
+  const { caret, selection, text } = anchor
+  const delta = replacement.length - (end - start)
+  const mapOffset = (offset: number): number => {
+    if (offset <= start) return offset
+    if (offset >= end) return offset + delta
+    return restoreAt
+  }
+  const nextCaret = caret && {
+    end: mapOffset(caret.end),
+    start: mapOffset(caret.start),
+  }
+  Object.assign(anchor, {
+    caret: nextCaret,
+    selection: {
+      end: mapOffset(selection.end),
+      start: mapOffset(selection.start),
+    },
+    text: text.slice(0, start) + replacement + text.slice(end),
+  })
+  return nextCaret ?? { end: restoreAt, start: restoreAt }
+}
+
+// Put a placeholder at the pasted position so it shows before the upload ends.
+const insertPlaceholder = (
+  anchor: Readonly<UploadAnchor>,
+  placeholder: string,
+): TextSelection => {
+  const { end, start } = anchor.selection
+  const restoreAt = start + placeholder.length
+  const restore = spliceAnchor(anchor, start, end, placeholder, restoreAt)
+  Object.assign(anchor, { selection: { end: restoreAt, start: restoreAt } })
+  return restore
+}
+
+// Replace the placeholder with its link, or remove it when there is no link.
+// Returns undefined when the user already deleted the placeholder.
+const settlePlaceholder = (
+  anchor: Readonly<UploadAnchor>,
+  placeholder: string,
+  markdown?: string,
+): TextSelection | undefined => {
+  const start = anchor.text.indexOf(placeholder)
+  if (start === -1) return undefined
+  const end = start + placeholder.length
+  const before = anchor.text.slice(0, start)
+  const after = anchor.text.slice(end)
+  const prefix = markdown && before && !before.endsWith('\n\n') ? '\n\n' : ''
+  const suffix = markdown && after && !after.startsWith('\n\n') ? '\n\n' : ''
+  const link = markdown ? `${prefix}${markdown}${suffix}` : ''
+  const restoreAt = start + prefix.length + (markdown ?? '').length
+  return spliceAnchor(anchor, start, end, link, restoreAt)
+}
+
 export const createCardDetail: ConnectCardDetail = (host) => {
   let state: CardDetailState = { lists: [] }
   let publishedState: CardDetailState | undefined
@@ -161,6 +233,9 @@ export const createCardDetail: ConnectCardDetail = (host) => {
   // Restores the caret after the worker changes a textarea value.
   let pendingSelection: CardDetailSelection | undefined
   let uploadAnchor: UploadAnchor | undefined
+  // Off until the preference is read, so a paste that races the read keeps the
+  // existing insert-after-upload behavior.
+  let optimisticImageUpload = false
   const moveUploadAnchor = (field: ImageDraftField, text: string): void => {
     if (uploadAnchor?.field !== field || uploadAnchor.text === text) return
     const { caret, selection } = uploadAnchor
@@ -208,6 +283,96 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       selection: pendingSelection,
     })
     pendingSelection = undefined
+  }
+  // Mirror the anchor draft into state and move the caret to `restore`.
+  const syncAnchorDraft = (
+    anchor: Readonly<UploadAnchor>,
+    restore: TextSelection,
+  ): void => {
+    const { editDescription } = state
+    if (editDescription || anchor.field === 'commentDraft')
+      pendingSelection = { name: textAreaNames[anchor.field], ...restore }
+    state = {
+      ...state,
+      ...(anchor.field === 'commentDraft' && {
+        commentDraft: anchor.text,
+        commentError: undefined,
+      }),
+      ...(anchor.field === 'editDesc' && {
+        editDesc: anchor.text,
+        editError: undefined,
+        ...(editDescription && { editDescValue: anchor.text }),
+      }),
+    }
+  }
+  // Only touch the draft while the same card is still open.
+  const settleUploadPlaceholder = (
+    card: TrelloCard,
+    anchor: Readonly<UploadAnchor>,
+    placeholder: string,
+    markdown?: string,
+  ): void => {
+    const { editingCard } = state
+    if (disposed || editingCard?.id !== card.id) return
+    moveUploadAnchor(anchor.field, state[anchor.field] || '')
+    const restore = settlePlaceholder(anchor, placeholder, markdown)
+    if (!restore) return
+    syncAnchorDraft(anchor, restore)
+    notify()
+  }
+  // Insert an uploaded link at the pasted position, keeping typed text in place.
+  const insertUploadedLink = (
+    anchor: Readonly<UploadAnchor>,
+    attachment: CardAttachment,
+    image: boolean,
+  ): void => {
+    // Keep the pasted position when the user kept typing during the upload.
+    moveUploadAnchor(anchor.field, state[anchor.field] || '')
+    const { caret, restoreCaret, selection, text } = insertAtAnchor(
+      anchor,
+      attachment,
+      image,
+    )
+    Object.assign(anchor, { caret, selection, text })
+    const { editDescription } = state
+    if (editDescription || anchor.field === 'commentDraft')
+      pendingSelection = { name: textAreaNames[anchor.field], ...restoreCaret }
+  }
+  // Show placeholders at the pasted position before the upload starts.
+  const showPlaceholders = (
+    anchor: Readonly<UploadAnchor> | undefined,
+    placeholders: readonly string[] | undefined,
+  ): void => {
+    if (!anchor || !placeholders) return
+    let restore: TextSelection | undefined
+    for (const placeholder of placeholders)
+      restore = insertPlaceholder(anchor, placeholder)
+    if (restore) syncAnchorDraft(anchor, restore)
+    notify()
+  }
+  const placeUploadedLink = (
+    card: TrelloCard,
+    anchor: Readonly<UploadAnchor>,
+    placeholder: string | undefined,
+    attachment: CardAttachment,
+    image: boolean,
+  ): void => {
+    if (placeholder === undefined) insertUploadedLink(anchor, attachment, image)
+    else
+      settleUploadPlaceholder(
+        card,
+        anchor,
+        placeholder,
+        attachmentMarkdown(attachment, image),
+      )
+  }
+  const readOptimisticImageUpload = async (): Promise<void> => {
+    try {
+      const enabled = await host.readOptimisticImageUpload()
+      if (!disposed) optimisticImageUpload = enabled
+    } catch {
+      optimisticImageUpload = false
+    }
   }
   const prepareDescription = async (
     text: string,
@@ -436,52 +601,57 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       text: state[target.field] || '',
     }
     uploadAnchor = anchor
+    // With the optimistic setting, each pasted file shows a placeholder at the
+    // pasted position right away; the upload later replaces it.
+    const placeholders =
+      anchor && optimisticImageUpload
+        ? files.map(() => createUploadPlaceholder())
+        : undefined
+    // Placeholders that no finished upload has replaced yet.
+    const unsettled = [...(placeholders ?? [])]
     const upload = runCardAction('upload', async (card) => {
-      for (const file of files) {
-        const attachment = await host.addAttachment(file)
-        const image = isImageAttachmentFile(file)
-        const { details, editDescription, editingCard } = state
-        if (disposed || !details || editingCard?.id !== card.id) return
-        const attachmentCount =
-          Math.max(
-            editingCard.attachmentCount ?? 0,
-            details.attachments.length,
-          ) + 1
-        if (anchor) {
-          // Keep the pasted position when the user kept typing during the upload.
-          moveUploadAnchor(anchor.field, state[anchor.field] || '')
-          const { caret, restoreCaret, selection, text } = insertAtAnchor(
-            anchor,
-            attachment,
-            image,
-          )
-          Object.assign(anchor, { caret, selection, text })
-          if (editDescription || anchor.field === 'commentDraft')
-            pendingSelection = {
-              name: textAreaNames[anchor.field],
-              ...restoreCaret,
-            }
+      // Insert only once the action runs, so a refused action leaves no placeholder.
+      showPlaceholders(anchor, placeholders)
+      try {
+        for (const file of files) {
+          const attachment = await host.addAttachment(file)
+          const image = isImageAttachmentFile(file)
+          const { details, editDescription, editingCard } = state
+          if (disposed || !details || editingCard?.id !== card.id) return
+          const attachmentCount =
+            Math.max(
+              editingCard.attachmentCount ?? 0,
+              details.attachments.length,
+            ) + 1
+          if (anchor)
+            placeUploadedLink(card, anchor, unsettled[0], attachment, image)
+          unsettled.shift()
+          const draft = anchor?.text ?? ''
+          host.applyChange({ attachmentCount })
+          state = {
+            ...state,
+            details: {
+              ...details,
+              attachments: [...details.attachments, attachment],
+            },
+            editingCard: { ...editingCard, attachmentCount },
+            ...(anchor?.field === 'commentDraft' && {
+              commentDraft: draft,
+              commentError: undefined,
+            }),
+            ...(anchor?.field === 'editDesc' && {
+              editDesc: draft,
+              editError: undefined,
+              ...(editDescription && { editDescValue: draft }),
+            }),
+          }
+          notify()
         }
-        const draft = anchor?.text ?? ''
-        host.applyChange({ attachmentCount })
-        state = {
-          ...state,
-          details: {
-            ...details,
-            attachments: [...details.attachments, attachment],
-          },
-          editingCard: { ...editingCard, attachmentCount },
-          ...(anchor?.field === 'commentDraft' && {
-            commentDraft: draft,
-            commentError: undefined,
-          }),
-          ...(anchor?.field === 'editDesc' && {
-            editDesc: draft,
-            editError: undefined,
-            ...(editDescription && { editDescValue: draft }),
-          }),
-        }
-        notify()
+      } finally {
+        // A failed, skipped or abandoned upload must not leave its placeholder.
+        if (anchor)
+          for (const placeholder of unsettled)
+            settleUploadPlaceholder(card, anchor, placeholder)
       }
     })
     attachmentUpload = upload
@@ -855,6 +1025,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       editName: card.name,
       lists,
     }
+    void readOptimisticImageUpload()
     void loadCardDetails()
   }
   const refresh = ({

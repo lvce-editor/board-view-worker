@@ -33,7 +33,11 @@ interface DescriptionEditor {
   readonly lastSelection: () => CardDetailFrame['selection']
 }
 
-const openDescriptionEditor = async (): Promise<DescriptionEditor> => {
+const openDescriptionEditor = async ({
+  optimisticImageUpload = false,
+}: {
+  readonly optimisticImageUpload?: boolean
+} = {}): Promise<DescriptionEditor> => {
   const frames: CardDetailFrame[] = []
   const host: CardDetailHost = {
     addAttachment: jest.fn<CardDetailHost['addAttachment']>(),
@@ -53,6 +57,7 @@ const openDescriptionEditor = async (): Promise<DescriptionEditor> => {
     publish: (frame) => {
       frames.push(frame)
     },
+    readOptimisticImageUpload: async () => optimisticImageUpload,
     renderDescriptionMarkdown: async () => [],
     updateCard: jest
       .fn<CardDetailHost['updateCard']>()
@@ -253,4 +258,151 @@ test('maps a pasted selection through edits made during an upload', () => {
   expect(
     mapTextSelection('Replace this text', 'New text', { end: 12, start: 0 }),
   ).toEqual({ end: 3, start: 3 })
+})
+
+const imageFile = (name: string): File =>
+  new File([new Uint8Array([1])], name, { type: 'image/png' })
+
+const pasteImages = (
+  dispatch: DescriptionEditor['dispatch'],
+  names: readonly string[] = ['photo.png'],
+): Promise<void> =>
+  dispatch({
+    files: names.map(imageFile),
+    selectionEnd: 5,
+    selectionStart: 5,
+    targetName: 'edit-card-desc',
+    type: 'paste',
+  })
+
+const photoUrl = 'https://trello.test/photo.png'
+const placeholderPattern = /^Hello<image-upload id="[^"]+"> world$/u
+
+test('the optimistic setting shows a placeholder before the upload finishes', async () => {
+  const { dispatch, host, input, lastDialog } = await openDescriptionEditor({
+    optimisticImageUpload: true,
+  })
+  const upload = Promise.withResolvers<CardAttachment>()
+  jest.mocked(host.addAttachment).mockReturnValueOnce(upload.promise)
+  await input('Hello world')
+  await pasteImages(dispatch)
+  expect(getDescriptionValue(lastDialog())).toMatch(placeholderPattern)
+  expect(host.addAttachment).toHaveBeenCalledTimes(1)
+  upload.resolve({ name: 'photo.png', url: photoUrl })
+  await flush()
+  await flush()
+  expect(getDescriptionValue(lastDialog())).toBe(
+    `Hello\n\n![photo.png](${photoUrl})\n\n world`,
+  )
+})
+
+test('the optimistic placeholder keeps text typed during the upload', async () => {
+  const { dispatch, host, input, lastDialog, lastSelection } =
+    await openDescriptionEditor({ optimisticImageUpload: true })
+  const upload = Promise.withResolvers<CardAttachment>()
+  jest.mocked(host.addAttachment).mockReturnValueOnce(upload.promise)
+  await input('Hello world')
+  await pasteImages(dispatch)
+  await input(`Oh, ${getDescriptionValue(lastDialog())}`)
+  upload.resolve({ name: 'photo.png', url: photoUrl })
+  await flush()
+  await flush()
+  expect(getDescriptionValue(lastDialog())).toBe(
+    `Oh, Hello\n\n![photo.png](${photoUrl})\n\n world`,
+  )
+  // The caret stays where the user is typing, before the replaced placeholder.
+  expect(lastSelection()).toEqual({
+    end: 'Oh, '.length,
+    name: 'edit-card-desc',
+    start: 'Oh, '.length,
+  })
+})
+
+test('a failed upload removes the optimistic placeholder', async () => {
+  const { dispatch, host, input, lastDialog } = await openDescriptionEditor({
+    optimisticImageUpload: true,
+  })
+  jest
+    .mocked(host.addAttachment)
+    .mockRejectedValueOnce(new Error('Upload failed'))
+  await input('Hello world')
+  await pasteImages(dispatch)
+  await flush()
+  expect(getDescriptionValue(lastDialog())).toBe('Hello world')
+})
+
+test('several optimistic placeholders are replaced in paste order', async () => {
+  const { dispatch, host, input, lastDialog } = await openDescriptionEditor({
+    optimisticImageUpload: true,
+  })
+  jest
+    .mocked(host.addAttachment)
+    .mockResolvedValueOnce({
+      name: 'a.png',
+      url: 'https://trello.test/a.png',
+    })
+    .mockResolvedValueOnce({
+      name: 'b.png',
+      url: 'https://trello.test/b.png',
+    })
+  await input('Hello world')
+  await pasteImages(dispatch, ['a.png', 'b.png'])
+  await flush()
+  expect(getDescriptionValue(lastDialog())).toBe(
+    'Hello\n\n![a.png](https://trello.test/a.png)\n\n![b.png](https://trello.test/b.png)\n\n world',
+  )
+})
+
+test('deleting an optimistic placeholder leaves no link when the upload finishes', async () => {
+  const { dispatch, host, input, lastDialog } = await openDescriptionEditor({
+    optimisticImageUpload: true,
+  })
+  const upload = Promise.withResolvers<CardAttachment>()
+  jest.mocked(host.addAttachment).mockReturnValueOnce(upload.promise)
+  await input('Hello world')
+  await pasteImages(dispatch)
+  await input('Hello world!')
+  upload.resolve({ name: 'photo.png', url: photoUrl })
+  await flush()
+  await flush()
+  expect(getDescriptionValue(lastDialog())).toBe('Hello world!')
+})
+
+test('a paste refused by a running card action leaves no placeholder', async () => {
+  const { dispatch, host, input, lastDialog } = await openDescriptionEditor({
+    optimisticImageUpload: true,
+  })
+  const copy = Promise.withResolvers<void>()
+  jest.mocked(host.copyCardLink).mockReturnValueOnce(copy.promise)
+  await input('Hello world')
+  await dispatch({
+    event: { name: 'board-card-actions', type: 'click' },
+    type: 'event',
+  })
+  await dispatch({
+    event: { name: 'board-card-copy-link', type: 'click' },
+    type: 'event',
+  })
+  await pasteImages(dispatch)
+  await flush()
+  expect(host.addAttachment).not.toHaveBeenCalled()
+  expect(JSON.stringify(lastDialog())).not.toContain('image-upload')
+  copy.resolve()
+  await flush()
+})
+
+test('with the optimistic setting off, nothing is inserted until the upload finishes', async () => {
+  const { dispatch, host, input, lastDialog } = await openDescriptionEditor()
+  const upload = Promise.withResolvers<CardAttachment>()
+  jest.mocked(host.addAttachment).mockReturnValueOnce(upload.promise)
+  await input('Hello world')
+  await pasteImages(dispatch)
+  await flush()
+  expect(JSON.stringify(lastDialog())).not.toContain('image-upload')
+  upload.resolve({ name: 'photo.png', url: photoUrl })
+  await flush()
+  await flush()
+  expect(getDescriptionValue(lastDialog())).toBe(
+    `Hello\n\n![photo.png](${photoUrl})\n\n world`,
+  )
 })

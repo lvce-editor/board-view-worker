@@ -62,6 +62,7 @@ import { maxTrelloTextLength } from './TrelloLimits.ts'
 export const viewId = 'chat2.views.board'
 const connectionsPreference = 'chat2.connectedBoardIds'
 const connectionNamesPreference = 'chat2.connectedBoardNames'
+const optimisticImageUploadPreference = 'chat2.optimisticImageUpload'
 const hostedBoardUrl = 'https://lvce-editor.github.io/board-view-worker/boards/'
 const hostedBoardPath = new URL(hostedBoardUrl).pathname
 const hostedHomePath = new URL('..', hostedBoardUrl).pathname
@@ -1427,6 +1428,16 @@ export const createInstance = async (
         detailFocus = frame.focus
         if (frame.selection) detailSelection = frame.selection
         void notify()
+      },
+      async readOptimisticImageUpload(): Promise<boolean> {
+        // Only an explicit false turns the placeholder off. A missing or
+        // unreadable preference keeps the declared default.
+        try {
+          const enabled = await host.read(optimisticImageUploadPreference)
+          return enabled !== false
+        } catch {
+          return true
+        }
       },
       renderDescriptionMarkdown: host.renderDescriptionMarkdown,
       updateCard: (name, desc) =>

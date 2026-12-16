@@ -31,6 +31,11 @@
       },
       "default": {},
       "description": "Last known names of remembered Trello boards."
+    },
+    "chat2.optimisticImageUpload": {
+      "type": "boolean",
+      "default": true,
+      "description": "Insert a placeholder as soon as an image is pasted into a card description or comment, and replace it with the image link when the upload finishes."
     }
   },
   "activation": ["onCommand:chat2.showBoardLayout", "onView:chat2.views.board"],
