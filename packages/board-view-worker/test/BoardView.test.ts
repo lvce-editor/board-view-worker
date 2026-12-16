@@ -2,6 +2,7 @@
 
 import type { ViewContext, VirtualDomViewInstance } from '@lvce-editor/api'
 import { expect, jest, test } from '@jest/globals'
+import type { CardDetailHost } from '../src/parts/CardDetail/CardDetailProtocol.ts'
 import { createSession } from '../src/parts/BoardView/BoardSession.ts'
 import {
   createInstance as createBoardInstance,
@@ -2272,4 +2273,35 @@ test('restores the description caret once after inserting a pasted image', async
     { end: caret, name: 'edit-card-desc', start: caret },
   ])
   expect(view.renderSelections?.()).toEqual([])
+})
+
+test('the card detail host reads the optimistic image upload preference', async () => {
+  const host = createHost()
+  jest
+    .mocked(host.read)
+    .mockImplementation(async (key) =>
+      key === 'chat2.optimisticImageUpload' ? false : [],
+    )
+  const detailHosts: CardDetailHost[] = []
+  const view = await createBoardInstance(
+    createContext(),
+    host,
+    (cardDetailHost) => {
+      detailHosts.push(cardDetailHost)
+      return createCardDetail(cardDetailHost)
+    },
+  )
+  await view.handleEvent?.({
+    name: 'board-id',
+    type: 'input',
+    value: '5k8NLHLh',
+  })
+  await view.handleEvent?.({ name: 'board-connect', type: 'submit' })
+  await flush()
+  await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
+  await flush()
+  expect(await detailHosts[0]?.readOptimisticImageUpload()).toBe(false)
+  // A missing preference keeps the declared default, which is on.
+  jest.mocked(host.read).mockResolvedValue(undefined)
+  expect(await detailHosts[0]?.readOptimisticImageUpload()).toBe(true)
 })

@@ -49,6 +49,7 @@ const createHost = (id: number): CardDetailHost => {
       call('loadDescriptionImages', markdown),
     moveCard: (listId) => call('moveCard', listId),
     publish: (frame) => send('publish', frame),
+    readOptimisticImageUpload: () => call('readOptimisticImageUpload'),
     renderDescriptionMarkdown: (text) =>
       call('renderDescriptionMarkdown', text),
     updateCard: (name, desc) => call('updateCard', name, desc),

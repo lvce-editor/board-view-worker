@@ -75,6 +75,7 @@ export interface CardDetailHost {
   readonly loadDescriptionImages: (markdown: Node) => Promise<Node>
   readonly moveCard: (listId: string) => Promise<void>
   readonly publish: (frame: CardDetailFrame) => void
+  readonly readOptimisticImageUpload: () => Promise<boolean>
   readonly renderDescriptionMarkdown: (text: string) => Promise<Node>
   readonly updateCard: (name: string, desc: string) => Promise<TrelloCard>
 }
