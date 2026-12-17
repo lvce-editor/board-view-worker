@@ -1,5 +1,5 @@
 import { expect, jest, test } from '@jest/globals'
-import { diffTree } from '@lvce-editor/virtual-dom-worker'
+import { diffTree, VirtualDomElements } from '@lvce-editor/virtual-dom-worker'
 import type { CardAttachment } from '../src/parts/BoardView/CardDetails.ts'
 import type { TrelloCard } from '../src/parts/BoardView/Trello.ts'
 import type {
@@ -12,6 +12,7 @@ import {
   createCardDetail,
   mapTextSelection,
 } from '../src/parts/CardDetail/CardDetail.ts'
+import { textNode } from '../src/parts/VirtualDom/VirtualDom.ts'
 
 const card: TrelloCard = {
   desc: 'Details',
@@ -35,8 +36,10 @@ interface DescriptionEditor {
 
 const openDescriptionEditor = async ({
   optimisticImageUpload = false,
+  renderDescriptionMarkdown = async (): Promise<Node> => [],
 }: {
   readonly optimisticImageUpload?: boolean
+  readonly renderDescriptionMarkdown?: CardDetailHost['renderDescriptionMarkdown']
 } = {}): Promise<DescriptionEditor> => {
   const frames: CardDetailFrame[] = []
   const host: CardDetailHost = {
@@ -58,7 +61,7 @@ const openDescriptionEditor = async ({
       frames.push(frame)
     },
     readOptimisticImageUpload: async () => optimisticImageUpload,
-    renderDescriptionMarkdown: async () => [],
+    renderDescriptionMarkdown,
     updateCard: jest
       .fn<CardDetailHost['updateCard']>()
       .mockImplementation(async (name, desc) => ({ ...card, desc, name })),
@@ -424,4 +427,141 @@ test('with the optimistic setting off, nothing is inserted until the upload fini
   expect(getDescriptionValue(lastDialog())).toBe(
     `Hello\n\n![photo.png](${photoUrl})\n\n world`,
   )
+})
+
+// Renders each description as a text node. Drafts typed by the test resolve
+// when the test decides; the card's initial description resolves right away.
+const createControlledMarkdown = (): {
+  readonly render: CardDetailHost['renderDescriptionMarkdown']
+  readonly resolve: (fragment: string) => Promise<void>
+} => {
+  const pending: { readonly finish: () => void; readonly text: string }[] = []
+  const render = async (text: string): Promise<Node> => {
+    if (!text.startsWith('Hello')) return textNode(text)
+    return new Promise((resolve) => {
+      pending.push({ finish: (): void => resolve(textNode(text)), text })
+    })
+  }
+  // Finish the oldest pending render whose text contains `fragment`.
+  const resolve = async (fragment: string): Promise<void> => {
+    const index = pending.findIndex(({ text }) => text.includes(fragment))
+    if (index === -1) throw new Error(`No pending render for ${fragment}`)
+    const [{ finish }] = pending.splice(index, 1)
+    finish()
+    await flush()
+    await flush()
+  }
+  return { render, resolve }
+}
+
+const getDescriptionPreview = (dialog: Node): string => {
+  const index = dialog.findIndex(
+    (node) =>
+      node.type === VirtualDomElements.Text && node.text === 'Description',
+  )
+  return JSON.stringify(dialog.slice(index + 1, index + 8))
+}
+
+const uploadedDescription = `Hello\n\n![photo.png](${photoUrl})\n\n world`
+
+// The Preview button is disabled during an upload; Ctrl+Enter still saves.
+const saveDescription = (
+  dispatch: DescriptionEditor['dispatch'],
+): Promise<void> =>
+  dispatch({
+    ctrlKey: true,
+    isComposing: false,
+    key: 'Enter',
+    targetName: 'edit-card-desc',
+    type: 'key',
+  })
+
+test('saving during an optimistic upload renders the description again once the upload finishes', async () => {
+  const markdown = createControlledMarkdown()
+  const { dispatch, host, input, lastDialog } = await openDescriptionEditor({
+    optimisticImageUpload: true,
+    renderDescriptionMarkdown: markdown.render,
+  })
+  const upload = Promise.withResolvers<CardAttachment>()
+  jest.mocked(host.addAttachment).mockReturnValueOnce(upload.promise)
+  await input('Hello world')
+  await pasteImages(dispatch)
+  await saveDescription(dispatch)
+  // The preview of the draft with the placeholder finishes first.
+  await markdown.resolve('<image-upload')
+  upload.resolve({ name: 'photo.png', url: photoUrl })
+  await flush()
+  await flush()
+  await markdown.resolve('![photo.png]')
+  const preview = getDescriptionPreview(lastDialog())
+  expect(preview).not.toContain('Preparing preview')
+  expect(preview).not.toContain('Rendering preview')
+  expect(preview).toContain(JSON.stringify(uploadedDescription))
+  expect(host.updateCard).toHaveBeenLastCalledWith(
+    'A task',
+    uploadedDescription,
+  )
+})
+
+test('an upload finishing while the saved description is still rendering renders it again', async () => {
+  const markdown = createControlledMarkdown()
+  const { dispatch, host, input, lastDialog } = await openDescriptionEditor({
+    optimisticImageUpload: true,
+    renderDescriptionMarkdown: markdown.render,
+  })
+  const upload = Promise.withResolvers<CardAttachment>()
+  jest.mocked(host.addAttachment).mockReturnValueOnce(upload.promise)
+  await input('Hello world')
+  await pasteImages(dispatch)
+  await saveDescription(dispatch)
+  upload.resolve({ name: 'photo.png', url: photoUrl })
+  await flush()
+  await flush()
+  // The outdated placeholder preview finishes after the upload.
+  await markdown.resolve('<image-upload')
+  await markdown.resolve('![photo.png]')
+  const preview = getDescriptionPreview(lastDialog())
+  expect(preview).not.toContain('Rendering preview')
+  expect(preview).toContain(JSON.stringify(uploadedDescription))
+})
+
+test('saving during an upload with the optimistic setting off renders the inserted image', async () => {
+  const markdown = createControlledMarkdown()
+  const { dispatch, host, input, lastDialog } = await openDescriptionEditor({
+    renderDescriptionMarkdown: markdown.render,
+  })
+  const upload = Promise.withResolvers<CardAttachment>()
+  jest.mocked(host.addAttachment).mockReturnValueOnce(upload.promise)
+  await input('Hello world')
+  await pasteImages(dispatch)
+  await saveDescription(dispatch)
+  await markdown.resolve('Hello world')
+  upload.resolve({ name: 'photo.png', url: photoUrl })
+  await flush()
+  await flush()
+  await markdown.resolve('![photo.png]')
+  const preview = getDescriptionPreview(lastDialog())
+  expect(preview).not.toContain('Preparing preview')
+  expect(preview).toContain(JSON.stringify(uploadedDescription))
+})
+
+test('a failed upload after saving renders the description without the placeholder', async () => {
+  const markdown = createControlledMarkdown()
+  const { dispatch, host, input, lastDialog } = await openDescriptionEditor({
+    optimisticImageUpload: true,
+    renderDescriptionMarkdown: markdown.render,
+  })
+  const upload = Promise.withResolvers<CardAttachment>()
+  jest.mocked(host.addAttachment).mockReturnValueOnce(upload.promise)
+  await input('Hello world')
+  await pasteImages(dispatch)
+  await saveDescription(dispatch)
+  await markdown.resolve('<image-upload')
+  upload.reject(new Error('offline'))
+  await flush()
+  await flush()
+  await markdown.resolve('Hello world')
+  const preview = getDescriptionPreview(lastDialog())
+  expect(preview).not.toContain('Preparing preview')
+  expect(preview).toContain(JSON.stringify('Hello world'))
 })
