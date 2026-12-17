@@ -453,6 +453,13 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     state = { ...state, ...preview, descriptionRendering: false }
     notify()
   }
+  // Saving during an upload renders the description before the upload changes
+  // it; render it again so the preview does not stay on the outdated text.
+  const refreshDescriptionPreview = (cardId: string): void => {
+    const { editDesc, editDescription, editingCard } = state
+    if (!editDescription && editDesc && editingCard?.id === cardId)
+      void renderDescription(editDesc)
+  }
   const persistCard = async (
     card: TrelloCard,
     name: string,
@@ -669,6 +676,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
             }),
           }
           notify()
+          if (anchor?.field === 'editDesc') refreshDescriptionPreview(card.id)
         }
       } finally {
         // A failed, skipped or abandoned upload must not leave its placeholder.
@@ -681,6 +689,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
               undefined,
               replaced,
             )
+        if (anchor?.field === 'editDesc') refreshDescriptionPreview(card.id)
       }
     })
     attachmentUpload = upload
