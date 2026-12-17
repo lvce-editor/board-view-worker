@@ -1,20 +1,12 @@
 import type { Rpc } from '@lvce-editor/rpc'
 import { createRpc } from '@lvce-editor/api'
-import type {
-  CardDetailHost,
-  CardDetailHostMethod,
-  ConnectCardDetail,
-} from './CardDetailProtocol.ts'
+import type { CardDetailHost, CardDetailHostMethod, ConnectCardDetail } from './CardDetailProtocol.ts'
 import { TrelloError } from '../BoardView/TrelloError.ts'
 
 const sessions = new Map<number, CardDetailHost>()
 const state: { connection?: Promise<Rpc>; nextId: number } = { nextId: 0 }
 
-const callHost = async (
-  id: number,
-  method: CardDetailHostMethod,
-  args: readonly unknown[],
-): Promise<unknown> => {
+const callHost = async (id: number, method: CardDetailHostMethod, args: readonly unknown[]): Promise<unknown> => {
   const host = sessions.get(id)
   if (!host || !Object.hasOwn(host, method)) return {}
   try {

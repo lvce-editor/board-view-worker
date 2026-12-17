@@ -3,10 +3,7 @@
 import { expect, jest, test } from '@jest/globals'
 import type { BackendConfiguration } from '../src/parts/BackendConfiguration/BackendConfiguration.ts'
 import type { TrelloBoard } from '../src/parts/BoardView/Trello.ts'
-import {
-  createTrelloClient,
-  parseBoardId,
-} from '../src/parts/BoardView/Trello.ts'
+import { createTrelloClient, parseBoardId } from '../src/parts/BoardView/Trello.ts'
 
 const board = {
   cards: [
@@ -26,37 +23,21 @@ const configuration = async (): Promise<BackendConfiguration> => ({
   baseUrl: 'https://backend.test',
   responseMethod: 'websocket',
 })
-const loadBoard = (
-  signal: Readonly<AbortSignal>,
-  request: typeof fetch,
-): Promise<TrelloBoard> =>
+const loadBoard = (signal: Readonly<AbortSignal>, request: typeof fetch): Promise<TrelloBoard> =>
   createTrelloClient(configuration, request).load('5k8NLHLh', signal)
 
-const requestWith = (data: unknown, status = 200): typeof fetch =>
-  jest.fn<typeof fetch>().mockResolvedValue(Response.json(data, { status }))
-const requestSequence = (
-  responses: readonly Response[],
-): jest.MockedFunction<typeof fetch> => {
+const requestWith = (data: unknown, status = 200): typeof fetch => jest.fn<typeof fetch>().mockResolvedValue(Response.json(data, { status }))
+const requestSequence = (responses: readonly Response[]): jest.MockedFunction<typeof fetch> => {
   const request = jest.fn<typeof fetch>()
   for (const response of responses) request.mockResolvedValueOnce(response)
   return request
 }
-const boardListRequest = (data: unknown): typeof fetch =>
-  requestSequence([
-    Response.json({ accessToken: 'trello-token' }),
-    Response.json(data),
-  ])
+const boardListRequest = (data: unknown): typeof fetch => requestSequence([Response.json({ accessToken: 'trello-token' }), Response.json(data)])
 
 test('accepts board URLs and IDs, rejecting unrelated URLs', () => {
-  expect(parseBoardId(' https://trello.com/b/5k8NLHLh/lvce-editor ')).toBe(
-    '5k8NLHLh',
-  )
-  expect(parseBoardId('677af2a97a77d55c7ffd7bd9')).toBe(
-    '677af2a97a77d55c7ffd7bd9',
-  )
-  expect(() => parseBoardId('https://example.com/b/5k8NLHLh')).toThrow(
-    'Enter a Trello board URL',
-  )
+  expect(parseBoardId(' https://trello.com/b/5k8NLHLh/lvce-editor ')).toBe('5k8NLHLh')
+  expect(parseBoardId('677af2a97a77d55c7ffd7bd9')).toBe('677af2a97a77d55c7ffd7bd9')
+  expect(() => parseBoardId('https://example.com/b/5k8NLHLh')).toThrow('Enter a Trello board URL')
 })
 
 test('loads board cards and cover links through the authenticated backend', async () => {
@@ -108,27 +89,16 @@ test('loads board cards and cover links through the authenticated backend', asyn
     backgroundColor: '#ff58b0',
     backgroundGradient: 'linear-gradient(135deg, #a82be0, #ff58b0)',
   })
-  expect(decodeURIComponent(result.faviconUrl || '')).toContain(
-    'stop-color="#a82be0"',
-  )
+  expect(decodeURIComponent(result.faviconUrl || '')).toContain('stop-color="#a82be0"')
   expect(result.lists.map((list) => list.name)).toEqual(['Now', 'Later'])
-  expect(result.cards.map((card) => card.name)).toEqual([
-    'First',
-    'Second',
-    'Cover',
-    'No cover',
-  ])
-  expect(
-    result.cards.find((card) => card.name === 'Cover')?.coverImage,
-  ).toEqual({
+  expect(result.cards.map((card) => card.name)).toEqual(['First', 'Second', 'Cover', 'No cover'])
+  expect(result.cards.find((card) => card.name === 'Cover')?.coverImage).toEqual({
     attachmentId: '507f1f77bcf86cd799439013',
     expiresAt: 900_000,
     grant: 'https://backend.test:grant',
     url: 'https://backend.test/auth/trello/covers/image/nonce.tag.ticket',
   })
-  expect(
-    result.cards.find((card) => card.name === 'No cover')?.coverImage,
-  ).toBeUndefined()
+  expect(result.cards.find((card) => card.name === 'No cover')?.coverImage).toBeUndefined()
   expect(result.cards.find((card) => card.name === 'Cover')?.labels).toEqual([
     { color: 'yellow', id: 'label-yellow', name: 'In progress' },
     { color: 'red', id: 'label-red', name: 'Urgent' },
@@ -167,9 +137,7 @@ test('searches accessible Trello boards and cards with validated board ownership
     }),
   ])
   const client = createTrelloClient(configuration, request)
-  await expect(
-    client.search('chat', new AbortController().signal),
-  ).resolves.toEqual([
+  await expect(client.search('chat', new AbortController().signal)).resolves.toEqual([
     { id: '5k8NLHLh', kind: 'board', name: 'Work' },
     {
       boardId: '12345678',
@@ -205,42 +173,26 @@ for (const [status, code] of [
   [500, 'TRELLO_SERVER_ERROR'],
 ] as const) {
   test(`maps HTTP ${status} to ${code} without exposing the response body`, async () => {
-    const request = requestSequence([
-      Response.json({ code, error: 'secret upstream body' }, { status }),
-    ])
-    await expect(
-      loadBoard(new AbortController().signal, request),
-    ).rejects.toMatchObject({
+    const request = requestSequence([Response.json({ code, error: 'secret upstream body' }, { status })])
+    await expect(loadBoard(new AbortController().signal, request)).rejects.toMatchObject({
       details: { code, message: expect.not.stringContaining('secret') },
     })
   })
 }
 
 test('rejected comments explain the Trello length limit', async () => {
-  const request = requestSequence([
-    Response.json({ accessToken: 'trello-token' }),
-    Response.json({ error: 'secret upstream body' }, { status: 414 }),
-  ])
+  const request = requestSequence([Response.json({ accessToken: 'trello-token' }), Response.json({ error: 'secret upstream body' }, { status: 414 })])
   const client = createTrelloClient(configuration, request)
-  await expect(
-    client.addComment(
-      '507f1f77bcf86cd799439011',
-      'x',
-      new AbortController().signal,
-    ),
-  ).rejects.toMatchObject({
+  await expect(client.addComment('507f1f77bcf86cd799439011', 'x', new AbortController().signal)).rejects.toMatchObject({
     details: {
       code: 'TRELLO_INVALID_COMMENT',
-      message:
-        'Trello rejected this comment. Check that it is at most 16,384 characters and try again.',
+      message: 'Trello rejected this comment. Check that it is at most 16,384 characters and try again.',
     },
   })
 })
 
 test('comment transport failures become TrelloErrors, not raw fetch errors', async () => {
-  const offline = jest
-    .fn<typeof fetch>()
-    .mockRejectedValue(new TypeError('secret upstream URL'))
+  const offline = jest.fn<typeof fetch>().mockRejectedValue(new TypeError('secret upstream URL'))
   const client = createTrelloClient(configuration, offline)
   const { signal } = new AbortController()
   const attempt = client.addComment('507f1f77bcf86cd799439011', 'x', signal)
@@ -252,9 +204,7 @@ test('comment transport failures become TrelloErrors, not raw fetch errors', asy
 
 test('handles transport failures, invalid JSON and malformed board data', async () => {
   const { signal } = new AbortController()
-  const offline = jest
-    .fn<typeof fetch>()
-    .mockRejectedValue(new Error('secret upstream URL'))
+  const offline = jest.fn<typeof fetch>().mockRejectedValue(new Error('secret upstream URL'))
   await expect(loadBoard(signal, offline)).rejects.toMatchObject({
     details: { code: 'TRELLO_REQUEST_FAILED' },
   })
@@ -262,9 +212,7 @@ test('handles transport failures, invalid JSON and malformed board data', async 
   await expect(loadBoard(signal, malformedBoardRequest)).rejects.toMatchObject({
     details: { code: 'TRELLO_INVALID_RESPONSE' },
   })
-  const invalidJson = jest
-    .fn<typeof fetch>()
-    .mockResolvedValue(new Response('not json'))
+  const invalidJson = jest.fn<typeof fetch>().mockResolvedValue(new Response('not json'))
   await expect(loadBoard(signal, invalidJson)).rejects.toMatchObject({
     details: { code: 'TRELLO_REQUEST_FAILED' },
   })
@@ -294,9 +242,7 @@ test('requires LVCE login and never forwards its token to an unrelated backend',
     }),
     request,
   )
-  await expect(
-    client.load('5k8NLHLh', new AbortController().signal),
-  ).rejects.toMatchObject({ details: { code: 'TRELLO_LOGIN_REQUIRED' } })
+  await expect(client.load('5k8NLHLh', new AbortController().signal)).rejects.toMatchObject({ details: { code: 'TRELLO_LOGIN_REQUIRED' } })
   expect(request).not.toHaveBeenCalled()
 })
 
@@ -305,13 +251,8 @@ test('refreshes the LVCE token once for a backend board request', async () => {
     .fn<typeof fetch>()
     .mockResolvedValueOnce(Response.json({}, { status: 401 }))
     .mockResolvedValueOnce(Response.json(board))
-  const refreshAccessToken = jest
-    .fn<() => Promise<string>>()
-    .mockResolvedValue('new-lvce-token')
-  const client = createTrelloClient(
-    async () => ({ ...(await configuration()), refreshAccessToken }),
-    request,
-  )
+  const refreshAccessToken = jest.fn<() => Promise<string>>().mockResolvedValue('new-lvce-token')
+  const client = createTrelloClient(async () => ({ ...(await configuration()), refreshAccessToken }), request)
   await client.load('5k8NLHLh', new AbortController().signal)
   expect(refreshAccessToken).toHaveBeenCalledTimes(1)
   expect(request.mock.calls[1]?.[1]).toMatchObject({
@@ -330,12 +271,7 @@ test('updates only the selected card title and description through the LVCE back
     pos: 1,
   })
   const client = createTrelloClient(configuration, request)
-  const updated = await client.updateCard(
-    '507f1f77bcf86cd799439011',
-    'Updated title',
-    'Updated details',
-    new AbortController().signal,
-  )
+  const updated = await client.updateCard('507f1f77bcf86cd799439011', 'Updated title', 'Updated details', new AbortController().signal)
   expect(updated).toMatchObject({
     desc: 'Updated details',
     name: 'Updated title',
@@ -354,14 +290,9 @@ test('updates only the selected card title and description through the LVCE back
 })
 
 test('rejects authorization links outside the trusted backend callback launcher', async () => {
-  for (const url of [
-    'https://evil.test/auth/trello/connect?ticket=x',
-    'https://backend.test/redirect?ticket=x',
-  ]) {
+  for (const url of ['https://evil.test/auth/trello/connect?ticket=x', 'https://backend.test/redirect?ticket=x']) {
     const client = createTrelloClient(configuration, requestWith({ url }))
-    await expect(
-      client.authorize(new AbortController().signal),
-    ).rejects.toThrow()
+    await expect(client.authorize(new AbortController().signal)).rejects.toThrow('Unable to load this board. Check your connection and try again.')
   }
 })
 
@@ -381,12 +312,8 @@ test('supports status, launching consent, and disconnect without Trello credenti
     configured: true,
     connected: true,
   })
-  expect(await client.authorize(signal, 'board')).toBe(
-    'https://backend.test/auth/trello/connect?ticket=one-use',
-  )
-  expect(request.mock.calls[1]?.[1]?.body).toBe(
-    JSON.stringify({ returnTarget: 'board' }),
-  )
+  expect(await client.authorize(signal, 'board')).toBe('https://backend.test/auth/trello/connect?ticket=one-use')
+  expect(request.mock.calls[1]?.[1]?.body).toBe(JSON.stringify({ returnTarget: 'board' }))
   await client.disconnect(signal)
   expect(request.mock.calls[2]?.[1]?.method).toBe('POST')
 })
@@ -495,19 +422,12 @@ test('keeps cards usable when the backend has no cover preview', async () => {
 
 test('accepts empty discovery and rejects malformed board lists', async () => {
   const { signal } = new AbortController()
-  const emptyBoards = await createTrelloClient(
-    configuration,
-    boardListRequest([]),
-  ).boards(signal)
+  const emptyBoards = await createTrelloClient(configuration, boardListRequest([])).boards(signal)
   expect(emptyBoards).toEqual([])
-  for (const data of [
-    {},
-    [{ id: '../bad', name: 'Work' }],
-    [{ id: '11111111', name: null }],
-  ]) {
-    await expect(
-      createTrelloClient(configuration, boardListRequest(data)).boards(signal),
-    ).rejects.toMatchObject({ details: { code: 'TRELLO_INVALID_RESPONSE' } })
+  for (const data of [{}, [{ id: '../bad', name: 'Work' }], [{ id: '11111111', name: null }]]) {
+    await expect(createTrelloClient(configuration, boardListRequest(data)).boards(signal)).rejects.toMatchObject({
+      details: { code: 'TRELLO_INVALID_RESPONSE' },
+    })
   }
 })
 
@@ -527,16 +447,8 @@ test('normalizes comment and attachment badges without rejecting older boards', 
     name: 'Task',
     pos: index,
   }))
-  const result = await loadBoard(
-    new AbortController().signal,
-    requestWith({ ...board, cards }),
-  )
-  expect(
-    result.cards.map(({ attachmentCount, commentCount }) => [
-      commentCount,
-      attachmentCount,
-    ]),
-  ).toEqual([
+  const result = await loadBoard(new AbortController().signal, requestWith({ ...board, cards }))
+  expect(result.cards.map(({ attachmentCount, commentCount }) => [commentCount, attachmentCount])).toEqual([
     [0, 0],
     [0, 0],
     [0, 0],
@@ -572,15 +484,9 @@ test('archives the card through the scoped Trello connection', async () => {
 })
 
 test('moves a card through the authenticated backend without exposing Trello tokens', async () => {
-  const request = jest
-    .fn<typeof fetch>()
-    .mockResolvedValue(new Response(null, { status: 204 }))
+  const request = jest.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 204 }))
   const client = createTrelloClient(configuration, request)
-  await client.moveCard(
-    '0123456789abcdef01234567',
-    '89abcdef0123456701234567',
-    new AbortController().signal,
-  )
+  await client.moveCard('0123456789abcdef01234567', '89abcdef0123456701234567', new AbortController().signal)
   expect(request).toHaveBeenCalledWith(
     'https://backend.test/api/integrations/trello/cards/0123456789abcdef01234567/list/89abcdef0123456701234567',
     expect.objectContaining({
@@ -593,19 +499,9 @@ test('moves a card through the authenticated backend without exposing Trello tok
 })
 
 test('reports when Trello needs renewed write permission', async () => {
-  const request = jest
-    .fn<typeof fetch>()
-    .mockResolvedValue(
-      Response.json({ code: 'TRELLO_REAUTHORIZE_REQUIRED' }, { status: 403 }),
-    )
+  const request = jest.fn<typeof fetch>().mockResolvedValue(Response.json({ code: 'TRELLO_REAUTHORIZE_REQUIRED' }, { status: 403 }))
   const client = createTrelloClient(configuration, request)
-  await expect(
-    client.moveCard(
-      '0123456789abcdef01234567',
-      '89abcdef0123456701234567',
-      new AbortController().signal,
-    ),
-  ).rejects.toMatchObject({
+  await expect(client.moveCard('0123456789abcdef01234567', '89abcdef0123456701234567', new AbortController().signal)).rejects.toMatchObject({
     details: { code: 'TRELLO_REAUTHORIZE_REQUIRED' },
   })
 })
@@ -613,9 +509,9 @@ test('reports when Trello needs renewed write permission', async () => {
 test('rejects malformed card or list IDs before making a request', async () => {
   const request = requestWith({})
   const client = createTrelloClient(configuration, request)
-  await expect(
-    client.moveCard('../members/me', 'list', new AbortController().signal),
-  ).rejects.toMatchObject({ details: { code: 'TRELLO_INVALID_MOVE' } })
+  await expect(client.moveCard('../members/me', 'list', new AbortController().signal)).rejects.toMatchObject({
+    details: { code: 'TRELLO_INVALID_MOVE' },
+  })
   expect(request).not.toHaveBeenCalled()
 })
 
@@ -631,9 +527,7 @@ test('creates cards through the backend without provider credentials', async () 
   }
   const request = requestWith(card)
   const client = createTrelloClient(configuration, request)
-  expect(
-    await client.createCard('todo', ' New task ', new AbortController().signal),
-  ).toEqual(card)
+  expect(await client.createCard('todo', ' New task ', new AbortController().signal)).toEqual(card)
   expect(request).toHaveBeenCalledWith(
     'https://backend.test/api/integrations/trello/cards',
     expect.objectContaining({
@@ -647,33 +541,25 @@ test('creates cards through the backend without provider credentials', async () 
   )
 })
 
-test.each([401, 403, 409])(
-  'create failure %s offers reconnect',
-  async (status) => {
-    const deniedRequest = requestWith({ secret: 'private' }, status)
-    const client = createTrelloClient(configuration, deniedRequest)
-    await expect(
-      client.createCard('todo', 'Task', new AbortController().signal),
-    ).rejects.toMatchObject({
-      details: {
-        code: 'TRELLO_WRITE_DENIED',
-        message: expect.stringContaining('reconnect Trello'),
-      },
-    })
-    expect(deniedRequest).toHaveBeenCalledTimes(1)
-  },
-)
+test.each([401, 403, 409])('create failure %s offers reconnect', async (status) => {
+  const deniedRequest = requestWith({ secret: 'private' }, status)
+  const client = createTrelloClient(configuration, deniedRequest)
+  await expect(client.createCard('todo', 'Task', new AbortController().signal)).rejects.toMatchObject({
+    details: {
+      code: 'TRELLO_WRITE_DENIED',
+      message: expect.stringContaining('reconnect Trello'),
+    },
+  })
+  expect(deniedRequest).toHaveBeenCalledTimes(1)
+})
 
 test('unconfirmed writes are never retried', async () => {
   const failedRequest = requestWith({ secret: 'private' }, 500)
   const failedClient = createTrelloClient(configuration, failedRequest)
-  await expect(
-    failedClient.createCard('todo', 'Task', new AbortController().signal),
-  ).rejects.toMatchObject({
+  await expect(failedClient.createCard('todo', 'Task', new AbortController().signal)).rejects.toMatchObject({
     details: {
       code: 'TRELLO_CREATE_FAILED',
-      message:
-        'The card could not be confirmed. Refresh the board before trying again to avoid duplicates. Your title has been kept.',
+      message: 'The card could not be confirmed. Refresh the board before trying again to avoid duplicates. Your title has been kept.',
     },
   })
   expect(failedRequest).toHaveBeenCalledTimes(1)
@@ -705,10 +591,7 @@ test('loads card attachments and comments directly, discarding unsafe links and 
       desc: 'Full description',
     }),
   ])
-  const details = await createTrelloClient(configuration, request).loadCard(
-    'aaaaaaaaaaaaaaaaaaaaaaaa',
-    new AbortController().signal,
-  )
+  const details = await createTrelloClient(configuration, request).loadCard('aaaaaaaaaaaaaaaaaaaaaaaa', new AbortController().signal)
   expect(details).toEqual({
     activities: [
       {
@@ -728,17 +611,13 @@ test('loads card attachments and comments directly, discarding unsafe links and 
         text: 'Moved this card to Doing',
       },
     ],
-    attachments: [
-      { name: 'design.png', url: 'https://example.com/design.png' },
-    ],
+    attachments: [{ name: 'design.png', url: 'https://example.com/design.png' }],
     desc: 'Full description',
   })
   const url = new URL(request.mock.calls[1]?.[0] as string)
   expect(url.origin).toBe('https://api.trello.com')
   expect(url.searchParams.get('attachments')).toBe('true')
-  expect(url.searchParams.get('actions')).toBe(
-    'commentCard,createCard,updateCard:idList',
-  )
+  expect(url.searchParams.get('actions')).toBe('commentCard,createCard,updateCard:idList')
 })
 
 test('keeps the attachment link if its authenticated preview cannot be loaded', async () => {
@@ -779,13 +658,8 @@ test('keeps the attachment link if its authenticated preview cannot be loaded', 
     }),
     new Response(null, { status: 404 }),
   ])
-  const details = await createTrelloClient(configuration, request).loadCard(
-    cardId,
-    new AbortController().signal,
-  )
-  expect(details.attachments).toEqual([
-    { name: 'diagram.png', previewUrl, url },
-  ])
+  const details = await createTrelloClient(configuration, request).loadCard(cardId, new AbortController().signal)
+  expect(details.attachments).toEqual([{ name: 'diagram.png', previewUrl, url }])
   expect(request).toHaveBeenCalledTimes(3)
   const fallback = new URL(request.mock.calls[2]?.[0] as string)
   expect(fallback.origin).toBe('https://backend.test')
@@ -797,16 +671,10 @@ test('keeps the attachment link if its authenticated preview cannot be loaded', 
 })
 
 test('rejects incomplete card detail responses instead of presenting missing data as empty', async () => {
-  const request = requestSequence([
-    Response.json({ accessToken: 'trello-token' }),
-    Response.json({ desc: 'Details' }),
-  ])
-  await expect(
-    createTrelloClient(configuration, request).loadCard(
-      'aaaaaaaaaaaaaaaaaaaaaaaa',
-      new AbortController().signal,
-    ),
-  ).rejects.toThrow('Unable to load card details')
+  const request = requestSequence([Response.json({ accessToken: 'trello-token' }), Response.json({ desc: 'Details' })])
+  await expect(createTrelloClient(configuration, request).loadCard('aaaaaaaaaaaaaaaaaaaaaaaa', new AbortController().signal)).rejects.toThrow(
+    'Unable to load card details',
+  )
 })
 
 test('embeds a Trello JPEG without a file extension and leaves the favicon photo lazy', async () => {

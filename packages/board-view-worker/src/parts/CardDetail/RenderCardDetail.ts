@@ -1,9 +1,6 @@
 import type { VirtualDomNode } from '@lvce-editor/virtual-dom-worker'
 import { AriaRoles } from '@lvce-editor/virtual-dom-worker'
-import {
-  mergeClassNames,
-  VirtualDomElements,
-} from '@lvce-editor/virtual-dom-worker'
+import { mergeClassNames, VirtualDomElements } from '@lvce-editor/virtual-dom-worker'
 import type { CardAttachment, CardDetails } from '../BoardView/CardDetails.ts'
 /* eslint-disable unicorn/max-nested-calls */
 import type { TrelloCard, TrelloList } from '../BoardView/Trello.ts'
@@ -15,15 +12,9 @@ import * as Dom from '../VirtualDom/VirtualDom.ts'
 const dialogRole = 'dialog'
 
 const primaryButtonClass = mergeClassNames('BoardButton', 'BoardPrimaryButton')
-const descriptionInputClass = mergeClassNames(
-  'BoardInput',
-  'BoardDescriptionInput',
-)
+const descriptionInputClass = mergeClassNames('BoardInput', 'BoardDescriptionInput')
 const titleInputClass = mergeClassNames('BoardInput', 'BoardDialogTitleInput')
-const cardActionMenuClass = mergeClassNames(
-  'BoardOverflowMenu',
-  'BoardCardActionMenu',
-)
+const cardActionMenuClass = mergeClassNames('BoardOverflowMenu', 'BoardCardActionMenu')
 const commentInputClass = mergeClassNames('BoardInput', 'BoardCommentInput')
 const cardListClass = mergeClassNames('BoardButton', 'BoardCardList')
 
@@ -79,9 +70,7 @@ const renderActivityDate = (value: string, now: number): Dom.Node => {
   const minutes = (date.getTime() - now) / 60_000
   const unit = activityTimeUnits.find(([, size]) => Math.abs(minutes) >= size)
   const fallback = Number.isNaN(minutes) ? value : 'Just now'
-  const label = unit
-    ? relativeTime.format(Math.trunc(minutes / unit[1]), unit[0])
-    : fallback
+  const label = unit ? relativeTime.format(Math.trunc(minutes / unit[1]), unit[0]) : fallback
   return [
     {
       childCount: 1,
@@ -93,29 +82,17 @@ const renderActivityDate = (value: string, now: number): Dom.Node => {
   ]
 }
 
-const cardActionBlocksTextInput = (
-  action: CardDetailState['cardAction'],
-): boolean => action !== undefined && action !== 'upload'
+const cardActionBlocksTextInput = (action: CardDetailState['cardAction']): boolean => action !== undefined && action !== 'upload'
 
 const renderCommentComposer = (state: CardDetailState): Dom.Node => {
-  const {
-    cardAction,
-    commentDraft = '',
-    commentError,
-    detailsError,
-    detailsLoading,
-    postingComment,
-    savingCard,
-  } = state
+  const { cardAction, commentDraft = '', commentError, detailsError, detailsLoading, postingComment, savingCard } = state
   return Dom.form('board-post-comment', 'BoardCommentComposer', [
     [
       {
         ariaLabel: UiStrings.writeAComment,
         childCount: 0,
         className: commentInputClass,
-        disabled: Boolean(
-          postingComment || cardActionBlocksTextInput(cardAction),
-        ),
+        disabled: Boolean(postingComment || cardActionBlocksTextInput(cardAction)),
         name: 'board-comment-text',
         onInput: EventHandlers.handleInput,
         placeholder: UiStrings.writeCommentPlaceholder,
@@ -128,27 +105,17 @@ const renderCommentComposer = (state: CardDetailState): Dom.Node => {
         buttonType: 'submit',
         childCount: 1,
         className: primaryButtonClass,
-        disabled: Boolean(
-          postingComment ||
-          cardAction ||
-          savingCard ||
-          detailsLoading ||
-          detailsError ||
-          !commentDraft.trim(),
-        ),
+        disabled: Boolean(postingComment || cardAction || savingCard || detailsLoading || detailsError || !commentDraft.trim()),
         type: VirtualDomElements.Button,
       },
       ...Dom.textNode(postingComment ? 'Posting…' : 'Post comment'),
     ],
-    ...(commentError
-      ? [[boardDialogErrorNode, ...Dom.textNode(commentError)]]
-      : []),
+    ...(commentError ? [[boardDialogErrorNode, ...Dom.textNode(commentError)]] : []),
   ])
 }
 
 const attachmentMarkdown = /^!\[([^\]\n]+)\]\(([^)\s]+)\)$/gmu
-const linkMarkdown =
-  /(?<![!\\])\[([^\][\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/gu
+const linkMarkdown = /(?<![!\\])\[([^\][\n]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/gu
 
 const renderCommentLinks = (text: string): readonly Dom.Node[] => {
   const children: Dom.Node[] = []
@@ -157,8 +124,7 @@ const renderCommentLinks = (text: string): readonly Dom.Node[] => {
     const [markdown, label, destination] = match
     const href = parseHttpUrl(destination)
     if (!href) continue
-    if (start < match.index)
-      children.push(Dom.textNode(text.slice(start, match.index)))
+    if (start < match.index) children.push(Dom.textNode(text.slice(start, match.index)))
     children.push(Dom.link(href, label, 'BoardCommentLink'))
     start = match.index + markdown.length
   }
@@ -166,10 +132,7 @@ const renderCommentLinks = (text: string): readonly Dom.Node[] => {
   return children
 }
 
-const renderCommentMarkdown = (
-  text: string,
-  attachments: Readonly<ReadonlyMap<string, CardAttachment>>,
-): readonly Dom.Node[] => {
+const renderCommentMarkdown = (text: string, attachments: Readonly<ReadonlyMap<string, CardAttachment>>): readonly Dom.Node[] => {
   const children: Dom.Node[] = []
   let start = 0
   for (const match of text.matchAll(attachmentMarkdown)) {
@@ -202,45 +165,19 @@ const renderCommentMarkdown = (
 
 const renderActivity = (state: CardDetailState, now: number): Dom.Node => {
   const { details, detailsError } = state
-  const attachments = new Map(
-    details?.attachments.map((attachment) => [
-      attachment.url.replaceAll('(', '%28').replaceAll(')', '%29'),
-      attachment,
-    ]),
-  )
-  const emptyActivity = detailsError
-    ? []
-    : [
-        Dom.div('BoardDetailEmpty', [
-          Dom.textNode('No comments or activity yet'),
-        ]),
-      ]
+  const attachments = new Map(details?.attachments.map((attachment) => [attachment.url.replaceAll('(', '%28').replaceAll(')', '%29'), attachment]))
+  const emptyActivity = detailsError ? [] : [Dom.div('BoardDetailEmpty', [Dom.textNode('No comments or activity yet')])]
   const children: readonly Dom.Node[] = [
     Dom.heading(3, 'BoardDetailHeading', 'Comments and activity'),
     ...(details ? [renderCommentComposer(state)] : []),
     ...(detailsError
-      ? [
-          [
-            boardDetailsErrorNode,
-            ...Dom.textNode(detailsError),
-            ...Dom.button(
-              'board-card-details-retry',
-              'Try again',
-              'BoardButton',
-            ),
-          ],
-        ]
+      ? [[boardDetailsErrorNode, ...Dom.textNode(detailsError), ...Dom.button('board-card-details-retry', 'Try again', 'BoardButton')]]
       : []),
     ...(details?.activities.length
       ? details.activities.map((activity) =>
           Dom.div('BoardActivity', [
             Dom.div('BoardActivityAuthor', [Dom.textNode(activity.author)]),
-            Dom.div(
-              'BoardActivityText',
-              activity.isComment
-                ? renderCommentMarkdown(activity.text, attachments)
-                : [Dom.textNode(activity.text)],
-            ),
+            Dom.div('BoardActivityText', activity.isComment ? renderCommentMarkdown(activity.text, attachments) : [Dom.textNode(activity.text)]),
             renderActivityDate(activity.date, now),
           ]),
         )
@@ -258,21 +195,9 @@ const renderActivity = (state: CardDetailState, now: number): Dom.Node => {
 }
 
 const renderDescriptionPreview = (state: CardDetailState): Dom.Node => {
-  const {
-    descriptionError,
-    descriptionRendering,
-    details,
-    detailsError,
-    editDesc,
-    renderedDescription,
-    renderedDescriptionText,
-  } = state
-  if (detailsError && !details)
-    return Dom.div('BoardDetailEmpty', [
-      Dom.textNode('Description unavailable'),
-    ])
-  if (!editDesc)
-    return Dom.div('BoardDetailEmpty', [Dom.textNode('No description')])
+  const { descriptionError, descriptionRendering, details, detailsError, editDesc, renderedDescription, renderedDescriptionText } = state
+  if (detailsError && !details) return Dom.div('BoardDetailEmpty', [Dom.textNode('Description unavailable')])
+  if (!editDesc) return Dom.div('BoardDetailEmpty', [Dom.textNode('No description')])
   if (renderedDescriptionText === editDesc && renderedDescription)
     return renderedDescription.flatMap((node, index) => {
       if (node.type !== VirtualDomElements.Img) return [node]
@@ -292,36 +217,15 @@ const renderDescriptionPreview = (state: CardDetailState): Dom.Node => {
         { ...node, style: '' },
       ]
     })
-  if (descriptionRendering)
-    return Dom.div('BoardDescriptionStatus', [
-      Dom.textNode('Rendering preview…'),
-    ])
-  if (!descriptionError)
-    return Dom.div('BoardDescriptionStatus', [
-      Dom.textNode('Preparing preview…'),
-    ])
-  return Dom.div('BoardDescriptionStatus', [
-    Dom.textNode(descriptionError),
-    Dom.button('board-description-retry', 'Try again', 'BoardButton'),
-  ])
+  if (descriptionRendering) return Dom.div('BoardDescriptionStatus', [Dom.textNode('Rendering preview…')])
+  if (!descriptionError) return Dom.div('BoardDescriptionStatus', [Dom.textNode('Preparing preview…')])
+  return Dom.div('BoardDescriptionStatus', [Dom.textNode(descriptionError), Dom.button('board-description-retry', 'Try again', 'BoardButton')])
 }
 
-const renderCardList = (
-  state: Readonly<CardDetailState>,
-  card: Readonly<TrelloCard>,
-): Dom.Node => {
-  const {
-    cardAction,
-    detailsLoading,
-    lists,
-    movingToListId,
-    postingComment,
-    savingCard,
-  } = state
+const renderCardList = (state: Readonly<CardDetailState>, card: Readonly<TrelloCard>): Dom.Node => {
+  const { cardAction, detailsLoading, lists, movingToListId, postingComment, savingCard } = state
   const listId = movingToListId ?? card.idList
-  const options: readonly Pick<TrelloList, 'id' | 'name'>[] = lists.some(
-    ({ id }) => id === card.idList,
-  )
+  const options: readonly Pick<TrelloList, 'id' | 'name'>[] = lists.some(({ id }) => id === card.idList)
     ? lists
     : [{ id: card.idList, name: 'Unknown list' }, ...lists]
   return [
@@ -329,13 +233,7 @@ const renderCardList = (
       ariaLabel: UiStrings.cardList,
       childCount: options.length,
       className: cardListClass,
-      disabled: Boolean(
-        cardAction ||
-        detailsLoading ||
-        postingComment ||
-        savingCard ||
-        options.length < 2,
-      ),
+      disabled: Boolean(cardAction || detailsLoading || postingComment || savingCard || options.length < 2),
       name: 'board-card-list',
       onInput: EventHandlers.handleInput,
       type: VirtualDomElements.Select,
@@ -353,36 +251,18 @@ const renderCardList = (
   ]
 }
 
-const renderCardActions = (
-  state: Readonly<CardDetailState>,
-  card: Readonly<TrelloCard>,
-): Dom.Node => {
-  const {
-    cardAction,
-    cardActionPanel,
-    detailsLoading,
-    lists,
-    postingComment,
-    savingCard,
-  } = state
+const renderCardActions = (state: Readonly<CardDetailState>, card: Readonly<TrelloCard>): Dom.Node => {
+  const { cardAction, cardActionPanel, detailsLoading, lists, postingComment, savingCard } = state
   const destinations = lists.filter(({ id }) => id !== card.idList)
   const moving = cardActionPanel === 'move'
   const destinationButtons = moving
-    ? destinations.flatMap(({ id, name }) =>
-        Dom.button(
-          `board-card-move:${id}`,
-          name,
-          'BoardButton BoardCardDestination',
-        ),
-      )
+    ? destinations.flatMap(({ id, name }) => Dom.button(`board-card-move:${id}`, name, 'BoardButton BoardCardDestination'))
     : []
   return Dom.div('BoardOverflow', [
     Dom.button('board-card-actions', '', 'BoardButton BoardCardOptionsButton', {
       ariaExpanded: Boolean(cardActionPanel),
       ariaLabel: 'More card actions',
-      disabled: Boolean(
-        cardAction || detailsLoading || postingComment || savingCard,
-      ),
+      disabled: Boolean(cardAction || detailsLoading || postingComment || savingCard),
     }),
     ...(cardActionPanel
       ? [
@@ -399,11 +279,7 @@ const renderCardActions = (
               disabled: destinations.length === 0,
             }),
             ...destinationButtons,
-            ...Dom.button(
-              'board-card-copy-link',
-              'Copy card link',
-              'BoardButton',
-            ),
+            ...Dom.button('board-card-copy-link', 'Copy card link', 'BoardButton'),
             ...Dom.button('board-card-archive', 'Archive card', 'BoardButton'),
           ],
         ]
@@ -411,9 +287,7 @@ const renderCardActions = (
   ])
 }
 
-const renderCardActionFeedback = (
-  state: Readonly<CardDetailState>,
-): readonly Dom.Node[] => {
+const renderCardActionFeedback = (state: Readonly<CardDetailState>): readonly Dom.Node[] => {
   const { cardAction, cardActionError, cardActionMessage } = state
   if (cardActionError) {
     return [[boardDialogErrorNode2, ...Dom.textNode(cardActionError)]]
@@ -428,10 +302,7 @@ const renderCardActionFeedback = (
   return message ? [[boardActivityDateNode, ...Dom.textNode(message)]] : []
 }
 
-const renderAttachment = (
-  attachment: CardAttachment,
-  index: number,
-): Dom.Node =>
+const renderAttachment = (attachment: CardAttachment, index: number): Dom.Node =>
   Dom.div('BoardAttachment', [
     ...(attachment.preview
       ? [
@@ -477,10 +348,7 @@ const renderImagePreview = ({ name, src }: ImagePreview): Dom.Node => [
   ]),
 ]
 
-export const renderCardDialog = (
-  state: CardDetailState,
-  now: number,
-): Dom.Node | undefined => {
+export const renderCardDialog = (state: CardDetailState, now: number): Dom.Node | undefined => {
   const {
     cardAction,
     details,
@@ -497,9 +365,7 @@ export const renderCardDialog = (
     savingCard,
   } = state
   if (!editingCard || (detailsLoading && !details)) return undefined
-  const detailsUnavailable = Boolean(
-    detailsError || detailsLoading || postingComment,
-  )
+  const detailsUnavailable = Boolean(detailsError || detailsLoading || postingComment)
   const editingDisabled = detailsUnavailable || Boolean(cardAction)
   const inputsDisabled = cardActionBlocksTextInput(cardAction)
   const title = editName ?? editingCard.name
@@ -521,13 +387,7 @@ export const renderCardDialog = (
     : renderDescriptionPreview(state)
   const attachments = details?.attachments.length
     ? details.attachments.flatMap(renderAttachment)
-    : Dom.div('BoardDetailEmpty', [
-        Dom.textNode(
-          detailsError && !details
-            ? 'Attachments unavailable'
-            : 'No attachments',
-        ),
-      ])
+    : Dom.div('BoardDetailEmpty', [Dom.textNode(detailsError && !details ? 'Attachments unavailable' : 'No attachments')])
   const cardDialog = [
     {
       ariaHidden: Boolean(imagePreview),
@@ -608,30 +468,15 @@ export const renderCardDialog = (
             ...attachments,
           ],
           ...(editError
-            ? [
-                [
-                  boardDialogErrorNode3,
-                  ...Dom.textNode(editError),
-                  ...Dom.button(
-                    'board-card-save-retry',
-                    'Try again',
-                    'BoardButton',
-                  ),
-                ],
-              ]
+            ? [[boardDialogErrorNode3, ...Dom.textNode(editError), ...Dom.button('board-card-save-retry', 'Try again', 'BoardButton')]]
             : []),
-          ...(savingCard
-            ? [[boardActivityDateNode2, ...Dom.textNode('Saving…')]]
-            : []),
+          ...(savingCard ? [[boardActivityDateNode2, ...Dom.textNode('Saving…')]] : []),
         ]),
         renderActivity(state, now),
       ]),
     ]),
   ]
-  return Dom.div('BoardCardDialogs', [
-    cardDialog,
-    ...(imagePreview ? [renderImagePreview(imagePreview)] : []),
-  ])
+  return Dom.div('BoardCardDialogs', [cardDialog, ...(imagePreview ? [renderImagePreview(imagePreview)] : [])])
 }
 
 const boardDialogErrorNode: Readonly<VirtualDomNode> = {

@@ -1,10 +1,5 @@
 import { WebWorkerRpcClient } from '@lvce-editor/rpc'
-import type {
-  CardDetailAction,
-  CardDetailHost,
-  CardDetailHostMethod,
-  DispatchCardDetail,
-} from './parts/CardDetail/CardDetailProtocol.ts'
+import type { CardDetailAction, CardDetailHost, CardDetailHostMethod, DispatchCardDetail } from './parts/CardDetail/CardDetailProtocol.ts'
 import { TrelloError, type BoardError } from './parts/BoardView/TrelloError.ts'
 import { createCardDetail } from './parts/CardDetail/CardDetail.ts'
 
@@ -15,12 +10,7 @@ const createHost = (id: number): CardDetailHost => {
     method: Method,
     ...args: Parameters<CardDetailHost[Method]>
   ): Promise<Awaited<ReturnType<CardDetailHost[Method]>>> => {
-    const { error, value } = (await rpc.invoke(
-      'BoardCardDetail.callHost',
-      id,
-      method,
-      args,
-    )) as {
+    const { error, value } = (await rpc.invoke('BoardCardDetail.callHost', id, method, args)) as {
       readonly value: Awaited<ReturnType<CardDetailHost[Method]>>
       readonly error?: BoardError
     }
@@ -28,10 +18,7 @@ const createHost = (id: number): CardDetailHost => {
     return value
   }
   // Notifications and state updates travel over the same ordered port.
-  const send = <Method extends CardDetailHostMethod>(
-    method: Method,
-    ...args: Parameters<CardDetailHost[Method]>
-  ): void => {
+  const send = <Method extends CardDetailHostMethod>(method: Method, ...args: Parameters<CardDetailHost[Method]>): void => {
     void call(method, ...args).catch(() => {
       // The board can leave the view while these notifications are in flight.
     })
@@ -45,13 +32,11 @@ const createHost = (id: number): CardDetailHost => {
     copyCardLink: () => call('copyCardLink'),
     loadAttachmentImage: (url) => call('loadAttachmentImage', url),
     loadCard: () => call('loadCard'),
-    loadDescriptionImages: (markdown) =>
-      call('loadDescriptionImages', markdown),
+    loadDescriptionImages: (markdown) => call('loadDescriptionImages', markdown),
     moveCard: (listId) => call('moveCard', listId),
     publish: (frame) => send('publish', frame),
     readOptimisticImageUpload: () => call('readOptimisticImageUpload'),
-    renderDescriptionMarkdown: (text) =>
-      call('renderDescriptionMarkdown', text),
+    renderDescriptionMarkdown: (text) => call('renderDescriptionMarkdown', text),
     updateCard: (name, desc) => call('updateCard', name, desc),
   }
 }

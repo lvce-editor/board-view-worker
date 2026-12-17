@@ -1,15 +1,9 @@
 export const cardDetailsCache = 'builtin.board-view.card-details-v1'
 export const cardImagesCache = 'builtin.board-view.card-images-v1'
 
-export const cacheRequestUrl = async (
-  source: string,
-  token: string,
-): Promise<string | undefined> => {
+export const cacheRequestUrl = async (source: string, token: string): Promise<string | undefined> => {
   try {
-    const digest = await crypto.subtle.digest(
-      'SHA-256',
-      new TextEncoder().encode(token),
-    )
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))
     const url = URL.parse(source)
     if (!url) return undefined
     url.hash = ''
@@ -20,20 +14,18 @@ export const cacheRequestUrl = async (
   }
 }
 
-export const openCardCache = async (
-  name: string,
-): Promise<Cache | undefined> => {
+// Cache Storage is missing in insecure contexts and in Node.js.
+export const getCacheStorage = (): CacheStorage | undefined => globalThis.caches
+
+export const openCardCache = async (name: string): Promise<Cache | undefined> => {
   try {
-    return await globalThis.caches?.open(name)
+    return await getCacheStorage()?.open(name)
   } catch {
     return undefined
   }
 }
 
-export const readCardCache = async (
-  cache: Readonly<Cache> | undefined,
-  key: string | undefined,
-): Promise<Response | undefined> => {
+export const readCardCache = async (cache: Readonly<Cache> | undefined, key: string | undefined): Promise<Response | undefined> => {
   if (!key) return undefined
   try {
     return await cache?.match(key)
@@ -42,11 +34,7 @@ export const readCardCache = async (
   }
 }
 
-export const writeCardCache = async (
-  cache: Readonly<Cache> | undefined,
-  key: string | undefined,
-  response: Response,
-): Promise<void> => {
+export const writeCardCache = async (cache: Readonly<Cache> | undefined, key: string | undefined, response: Response): Promise<void> => {
   if (!key) return
   try {
     await cache?.put(key, response)

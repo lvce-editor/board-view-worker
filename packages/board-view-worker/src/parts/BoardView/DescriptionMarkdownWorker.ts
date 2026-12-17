@@ -3,10 +3,7 @@ import type { Node } from '../VirtualDom/VirtualDom.ts'
 
 interface DescriptionMarkdownRpc {
   readonly dispose: () => Promise<void> | void
-  readonly invoke: (
-    method: string,
-    ...params: readonly unknown[]
-  ) => Promise<unknown>
+  readonly invoke: (method: string, ...params: readonly unknown[]) => Promise<unknown>
 }
 
 const rpcId = 'builtin.board-view.description-markdown-worker'
@@ -28,9 +25,7 @@ const getRpc = (): Promise<DescriptionMarkdownRpc> => {
   return newRpcPromise
 }
 
-export const renderDescriptionMarkdown = async (
-  text: string,
-): Promise<Node> => {
+export const renderDescriptionMarkdown = async (text: string): Promise<Node> => {
   const rpcPromise = getRpc()
   const rpc = await rpcPromise
   try {

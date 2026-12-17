@@ -14,8 +14,7 @@
   box-sizing: border-box;
   height: 100%;
   /* Keep the toolbar below Electron's native window controls. */
-  border-block-start: env(titlebar-area-height, 0px) solid
-    var(--BoardBackground);
+  border-block-start: env(titlebar-area-height, 0px) solid var(--BoardBackground);
   min-width: 0;
   overflow: auto;
   color: var(--BoardForeground);
@@ -47,10 +46,7 @@
 .BoardToolbar {
   container-type: inline-size;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, min(38vw, 380px)) minmax(
-      0,
-      1fr
-    );
+  grid-template-columns: minmax(0, 1fr) minmax(220px, min(38vw, 380px)) minmax(0, 1fr);
   align-items: center;
   gap: 16px;
   padding: 16px 24px;

@@ -14,14 +14,8 @@ for (const asset of ['dist', 'media', 'extension.json']) {
 for (const asset of ['README.md', 'LICENSE']) {
   await cp(`${root}/${asset}`, `${dist}/${asset}`)
 }
-const packageJson = JSON.parse(
-  await readFile(`${extension}/package.json`, 'utf8'),
-)
-const version = (
-  process.env.GIT_TAG ||
-  process.env.RG_VERSION ||
-  '0.0.0-dev'
-).replace(/^v/, '')
+const packageJson = JSON.parse(await readFile(`${extension}/package.json`, 'utf8'))
+const version = (process.env.GIT_TAG || process.env.RG_VERSION || '0.0.0-dev').replace(/^v/, '')
 await writeFile(
   `${dist}/package.json`,
   JSON.stringify(

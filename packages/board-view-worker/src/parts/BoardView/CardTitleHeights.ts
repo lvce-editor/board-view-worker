@@ -21,35 +21,19 @@ interface CardTitleHeights {
 }
 
 const hash = async (text: string): Promise<string> => {
-  const digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(text),
-  )
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   return new Uint8Array(digest).toHex()
 }
 
 const isMeasuredHeight = (value: unknown): value is number =>
-  typeof value === 'number' &&
-  Number.isSafeInteger(value) &&
-  value >= 0 &&
-  value % titleLineHeight === 0
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value % titleLineHeight === 0
 
-const measureTitle = async (
-  title: string,
-  execute: BoardHost['execute'],
-): Promise<number | undefined> => {
+const measureTitle = async (title: string, execute: BoardHost['execute']): Promise<number | undefined> => {
   // The renderer measures a textarea. Match the title's collapsed whitespace.
   const text = title.replaceAll(collapsibleSpace, ' ').replaceAll(edgeSpace, '')
   if (!text) return 0
   try {
-    const height = await execute(
-      'MeasureTextHeight.measureTextBlockHeight',
-      text,
-      titleFont,
-      titleFontSize,
-      `${titleLineHeight}px`,
-      titleWidth,
-    )
+    const height = await execute('MeasureTextHeight.measureTextBlockHeight', text, titleFont, titleFontSize, `${titleLineHeight}px`, titleWidth)
     return isMeasuredHeight(height) && height > 0 ? height : undefined
   } catch {
     // Older hosts can leave cards at their natural height.
@@ -63,9 +47,7 @@ const readCachedHeights = async (
 ): Promise<Readonly<Record<string, unknown>> | undefined> => {
   try {
     const response = await readCardCache(cache, key)
-    return (await response?.json()) as
-      | Readonly<Record<string, unknown>>
-      | undefined
+    return (await response?.json()) as Readonly<Record<string, unknown>> | undefined
   } catch {
     return undefined
   }
@@ -82,31 +64,19 @@ const fillHeights = async (
   const cacheKey =
     cache &&
     `https://board-title-heights.invalid/${await hash(
-      JSON.stringify([
-        boardId,
-        globalThis.navigator?.userAgent,
-        titleWidth,
-        titleFont,
-        titleFontSize,
-        titleLineHeight,
-      ]),
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- navigator is missing in some Node.js test environments
+      JSON.stringify([boardId, globalThis.navigator?.userAgent, titleWidth, titleFont, titleFontSize, titleLineHeight]),
     )}`
   const cached = await readCachedHeights(cache, cacheKey)
   const heights = new Map<string, number>()
   const updated = new Map<string, number>()
   let cacheMiss = false
-  for (
-    let index = 0;
-    index < titles.length && !signal.aborted;
-    index += batchSize
-  ) {
+  for (let index = 0; index < titles.length && !signal.aborted; index += batchSize) {
     await Promise.all(
       titles.slice(index, index + batchSize).map(async (title) => {
         const key = cache && (await hash(title))
         const saved = key && cached?.[key]
-        const height =
-          getHeight(title) ??
-          (isMeasuredHeight(saved) ? saved : await measureTitle(title, execute))
+        const height = getHeight(title) ?? (isMeasuredHeight(saved) ? saved : await measureTitle(title, execute))
         if (height === undefined) return
         heights.set(title, height)
         if (!key) {
@@ -118,20 +88,14 @@ const fillHeights = async (
       }),
     )
   }
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- cacheMiss is set by the async callbacks awaited above; TypeScript keeps the initial narrowing
   if (cacheMiss && cacheKey && !signal.aborted) {
-    await writeCardCache(
-      cache,
-      cacheKey,
-      Response.json(Object.fromEntries(updated)),
-    )
+    await writeCardCache(cache, cacheKey, Response.json(Object.fromEntries(updated)))
   }
   return heights
 }
 
-export const createCardTitleHeights = (
-  execute: BoardHost['execute'],
-  notify: () => Promise<void>,
-): CardTitleHeights => {
+export const createCardTitleHeights = (execute: BoardHost['execute'], notify: () => Promise<void>): CardTitleHeights => {
   let previousCards: TrelloBoard['cards'] | undefined
   let heights: ReadonlyMap<string, number> = new Map()
   let controller: AbortController | undefined
@@ -151,23 +115,13 @@ export const createCardTitleHeights = (
       previousCards = cards
       controller?.abort()
       const titles = new Set(cards?.map(({ name }) => name))
-      heights = new Map(
-        heights
-          .entries()
-          .filter(([title]: readonly [string, number]) => titles.has(title)),
-      )
+      heights = new Map(heights.entries().filter(([title]: readonly [string, number]) => titles.has(title)))
       if (!board || titles.size === heights.size) return
 
       const previous = heights
       const request = new AbortController()
       controller = request
-      void fillHeights(
-        board.id,
-        titles.values().toArray(),
-        (title) => previous.get(title),
-        execute,
-        request.signal,
-      )
+      void fillHeights(board.id, titles.values().toArray(), (title) => previous.get(title), execute, request.signal)
         .then(async (measured) => {
           if (request.signal.aborted || measured.size === previous.size) return
           heights = new Map([...heights, ...measured])

@@ -2,16 +2,9 @@ import { expect, jest, test } from '@jest/globals'
 import { diffTree, VirtualDomElements } from '@lvce-editor/virtual-dom-worker'
 import type { CardAttachment } from '../src/parts/BoardView/CardDetails.ts'
 import type { TrelloCard } from '../src/parts/BoardView/Trello.ts'
-import type {
-  CardDetailAction,
-  CardDetailFrame,
-  CardDetailHost,
-} from '../src/parts/CardDetail/CardDetailProtocol.ts'
+import type { CardDetailAction, CardDetailFrame, CardDetailHost } from '../src/parts/CardDetail/CardDetailProtocol.ts'
 import type { Node } from '../src/parts/VirtualDom/VirtualDom.ts'
-import {
-  createCardDetail,
-  mapTextSelection,
-} from '../src/parts/CardDetail/CardDetail.ts'
+import { createCardDetail, mapTextSelection } from '../src/parts/CardDetail/CardDetail.ts'
 import { textNode } from '../src/parts/VirtualDom/VirtualDom.ts'
 
 const card: TrelloCard = {
@@ -62,9 +55,7 @@ const openDescriptionEditor = async ({
     },
     readOptimisticImageUpload: async () => optimisticImageUpload,
     renderDescriptionMarkdown,
-    updateCard: jest
-      .fn<CardDetailHost['updateCard']>()
-      .mockImplementation(async (name, desc) => ({ ...card, desc, name })),
+    updateCard: jest.fn<CardDetailHost['updateCard']>().mockImplementation(async (name, desc) => ({ ...card, desc, name })),
   }
   const dispatchCardDetail = createCardDetail(host)
   const dispatch = async (action: CardDetailAction): Promise<void> => {
@@ -97,21 +88,14 @@ const openDescriptionEditor = async ({
     event: { name: 'board-description-edit', type: 'click' },
     type: 'event',
   })
-  const lastSelection = (): CardDetailFrame['selection'] =>
-    frames.findLast(({ selection }) => selection)?.selection
+  const lastSelection = (): CardDetailFrame['selection'] => frames.findLast(({ selection }) => selection)?.selection
   return { dispatch, host, input, lastDialog, lastSelection }
 }
 
-const getDescriptionValue = (dialog: Node): unknown =>
-  dialog.find((node) => node.name === 'edit-card-desc')?.value
+const getDescriptionValue = (dialog: Node): unknown => dialog.find((node) => node.name === 'edit-card-desc')?.value
 
-const getValuePatches = (
-  oldDialog: Node,
-  newDialog: Node,
-): readonly unknown[] =>
-  diffTree([...oldDialog], [...newDialog]).filter(
-    (patch: Readonly<{ key?: unknown; type: number }>) => patch.key === 'value',
-  )
+const getValuePatches = (oldDialog: Node, newDialog: Node): readonly unknown[] =>
+  diffTree([...oldDialog], [...newDialog]).filter((patch: Readonly<{ key?: unknown; type: number }>) => patch.key === 'value')
 
 test('typing in the description never patches the textarea value', async () => {
   const { input, lastDialog } = await openDescriptionEditor()
@@ -148,16 +132,13 @@ test('a background refresh keeps the description draft and caret', async () => {
 })
 
 test('an image pasted while typing is inserted at the pasted position', async () => {
-  const { dispatch, host, input, lastDialog, lastSelection } =
-    await openDescriptionEditor()
+  const { dispatch, host, input, lastDialog, lastSelection } = await openDescriptionEditor()
   const upload = Promise.withResolvers<CardAttachment>()
   jest.mocked(host.addAttachment).mockReturnValueOnce(upload.promise)
   await input('Hello world')
   const beforePaste = lastDialog()
   await dispatch({
-    files: [
-      new File([new Uint8Array([1])], 'photo.png', { type: 'image/png' }),
-    ],
+    files: [new File([new Uint8Array([1])], 'photo.png', { type: 'image/png' })],
     selectionEnd: 5,
     selectionStart: 5,
     targetName: 'edit-card-desc',
@@ -171,12 +152,9 @@ test('an image pasted while typing is inserted at the pasted position', async ()
   upload.resolve({ name: 'photo.png', url: 'https://trello.test/photo.png' })
   await flush()
   await flush()
-  const expected =
-    'Oh, Hello\n\n![photo.png](https://trello.test/photo.png)\n\n world, and more'
+  const expected = 'Oh, Hello\n\n![photo.png](https://trello.test/photo.png)\n\n world, and more'
   expect(getDescriptionValue(lastDialog())).toBe(expected)
-  expect(getValuePatches(uploading, lastDialog())).toEqual([
-    expect.objectContaining({ key: 'value', value: expected }),
-  ])
+  expect(getValuePatches(uploading, lastDialog())).toEqual([expect.objectContaining({ key: 'value', value: expected })])
   // The caret stays after the text typed last instead of moving to the end.
   expect(lastSelection()).toEqual({
     end: 'Oh, '.length,
@@ -193,9 +171,7 @@ test('the caret follows an image inserted at the pasted position', async () => {
   })
   await input('Hello world')
   await dispatch({
-    files: [
-      new File([new Uint8Array([1])], 'photo.png', { type: 'image/png' }),
-    ],
+    files: [new File([new Uint8Array([1])], 'photo.png', { type: 'image/png' })],
     selectionEnd: 5,
     selectionStart: 5,
     targetName: 'edit-card-desc',
@@ -216,9 +192,7 @@ test('the caret follows typing after the pasted position', async () => {
   jest.mocked(host.addAttachment).mockReturnValueOnce(upload.promise)
   await input('Hello world')
   await dispatch({
-    files: [
-      new File([new Uint8Array([1])], 'photo.png', { type: 'image/png' }),
-    ],
+    files: [new File([new Uint8Array([1])], 'photo.png', { type: 'image/png' })],
     selectionEnd: 5,
     selectionStart: 5,
     targetName: 'edit-card-desc',
@@ -228,8 +202,7 @@ test('the caret follows typing after the pasted position', async () => {
   upload.resolve({ name: 'photo.png', url: 'https://trello.test/photo.png' })
   await flush()
   await flush()
-  const caret = 'Hello\n\n![photo.png](https://trello.test/photo.png)\n\n there'
-    .length
+  const caret = 'Hello\n\n![photo.png](https://trello.test/photo.png)\n\n there'.length
   expect(lastSelection()).toEqual({
     end: caret,
     name: 'edit-card-desc',
@@ -239,9 +212,7 @@ test('the caret follows typing after the pasted position', async () => {
 
 test('maps a pasted selection through edits made during an upload', () => {
   const selection = { end: 5, start: 5 }
-  expect(mapTextSelection('Hello world', 'Hello world', selection)).toBe(
-    selection,
-  )
+  expect(mapTextSelection('Hello world', 'Hello world', selection)).toBe(selection)
   // Typing after the selection keeps it.
   expect(mapTextSelection('Hello world', 'Hello world!', selection)).toEqual({
     end: 5,
@@ -258,18 +229,12 @@ test('maps a pasted selection through edits made during an upload', () => {
     start: 8,
   })
   // Typing over a selected range inserts after the typed replacement.
-  expect(
-    mapTextSelection('Replace this text', 'New text', { end: 12, start: 0 }),
-  ).toEqual({ end: 3, start: 3 })
+  expect(mapTextSelection('Replace this text', 'New text', { end: 12, start: 0 })).toEqual({ end: 3, start: 3 })
 })
 
-const imageFile = (name: string): File =>
-  new File([new Uint8Array([1])], name, { type: 'image/png' })
+const imageFile = (name: string): File => new File([new Uint8Array([1])], name, { type: 'image/png' })
 
-const pasteImages = (
-  dispatch: DescriptionEditor['dispatch'],
-  names: readonly string[] = ['photo.png'],
-): Promise<void> =>
+const pasteImages = (dispatch: DescriptionEditor['dispatch'], names: readonly string[] = ['photo.png']): Promise<void> =>
   dispatch({
     files: names.map(imageFile),
     selectionEnd: 5,
@@ -294,14 +259,11 @@ test('the optimistic setting shows a placeholder before the upload finishes', as
   upload.resolve({ name: 'photo.png', url: photoUrl })
   await flush()
   await flush()
-  expect(getDescriptionValue(lastDialog())).toBe(
-    `Hello\n\n![photo.png](${photoUrl})\n\n world`,
-  )
+  expect(getDescriptionValue(lastDialog())).toBe(`Hello\n\n![photo.png](${photoUrl})\n\n world`)
 })
 
 test('the optimistic placeholder keeps text typed during the upload', async () => {
-  const { dispatch, host, input, lastDialog, lastSelection } =
-    await openDescriptionEditor({ optimisticImageUpload: true })
+  const { dispatch, host, input, lastDialog, lastSelection } = await openDescriptionEditor({ optimisticImageUpload: true })
   const upload = Promise.withResolvers<CardAttachment>()
   jest.mocked(host.addAttachment).mockReturnValueOnce(upload.promise)
   await input('Hello world')
@@ -310,9 +272,7 @@ test('the optimistic placeholder keeps text typed during the upload', async () =
   upload.resolve({ name: 'photo.png', url: photoUrl })
   await flush()
   await flush()
-  expect(getDescriptionValue(lastDialog())).toBe(
-    `Oh, Hello\n\n![photo.png](${photoUrl})\n\n world`,
-  )
+  expect(getDescriptionValue(lastDialog())).toBe(`Oh, Hello\n\n![photo.png](${photoUrl})\n\n world`)
   // The caret stays where the user is typing, before the replaced placeholder.
   expect(lastSelection()).toEqual({
     end: 'Oh, '.length,
@@ -325,9 +285,7 @@ test('a failed upload removes the optimistic placeholder', async () => {
   const { dispatch, host, input, lastDialog } = await openDescriptionEditor({
     optimisticImageUpload: true,
   })
-  jest
-    .mocked(host.addAttachment)
-    .mockRejectedValueOnce(new Error('Upload failed'))
+  jest.mocked(host.addAttachment).mockRejectedValueOnce(new Error('Upload failed'))
   await input('Hello world')
   await pasteImages(dispatch)
   await flush()
@@ -351,9 +309,7 @@ test('several optimistic placeholders are replaced in paste order', async () => 
   await input('Hello world')
   await pasteImages(dispatch, ['a.png', 'b.png'])
   await flush()
-  expect(getDescriptionValue(lastDialog())).toBe(
-    'Hello\n\n![a.png](https://trello.test/a.png)\n\n![b.png](https://trello.test/b.png)\n\n world',
-  )
+  expect(getDescriptionValue(lastDialog())).toBe('Hello\n\n![a.png](https://trello.test/a.png)\n\n![b.png](https://trello.test/b.png)\n\n world')
 })
 
 test('deleting an optimistic placeholder leaves no link when the upload finishes', async () => {
@@ -375,9 +331,7 @@ test('a failed upload restores the text the pasted image replaced', async () => 
   const { dispatch, host, input, lastDialog } = await openDescriptionEditor({
     optimisticImageUpload: true,
   })
-  jest
-    .mocked(host.addAttachment)
-    .mockRejectedValueOnce(new Error('Upload failed'))
+  jest.mocked(host.addAttachment).mockRejectedValueOnce(new Error('Upload failed'))
   await input('Hello world')
   await dispatch({
     files: [imageFile('photo.png')],
@@ -424,9 +378,7 @@ test('with the optimistic setting off, nothing is inserted until the upload fini
   upload.resolve({ name: 'photo.png', url: photoUrl })
   await flush()
   await flush()
-  expect(getDescriptionValue(lastDialog())).toBe(
-    `Hello\n\n![photo.png](${photoUrl})\n\n world`,
-  )
+  expect(getDescriptionValue(lastDialog())).toBe(`Hello\n\n![photo.png](${photoUrl})\n\n world`)
 })
 
 // Renders each description as a text node. Drafts typed by the test resolve
@@ -455,19 +407,14 @@ const createControlledMarkdown = (): {
 }
 
 const getDescriptionPreview = (dialog: Node): string => {
-  const index = dialog.findIndex(
-    (node) =>
-      node.type === VirtualDomElements.Text && node.text === 'Description',
-  )
+  const index = dialog.findIndex((node) => node.type === VirtualDomElements.Text && node.text === 'Description')
   return JSON.stringify(dialog.slice(index + 1, index + 8))
 }
 
 const uploadedDescription = `Hello\n\n![photo.png](${photoUrl})\n\n world`
 
 // The Preview button is disabled during an upload; Ctrl+Enter still saves.
-const saveDescription = (
-  dispatch: DescriptionEditor['dispatch'],
-): Promise<void> =>
+const saveDescription = (dispatch: DescriptionEditor['dispatch']): Promise<void> =>
   dispatch({
     ctrlKey: true,
     isComposing: false,
@@ -497,10 +444,7 @@ test('saving during an optimistic upload renders the description again once the 
   expect(preview).not.toContain('Preparing preview')
   expect(preview).not.toContain('Rendering preview')
   expect(preview).toContain(JSON.stringify(uploadedDescription))
-  expect(host.updateCard).toHaveBeenLastCalledWith(
-    'A task',
-    uploadedDescription,
-  )
+  expect(host.updateCard).toHaveBeenLastCalledWith('A task', uploadedDescription)
 })
 
 test('an upload finishing while the saved description is still rendering renders it again', async () => {

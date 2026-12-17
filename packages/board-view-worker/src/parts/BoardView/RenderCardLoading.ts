@@ -5,9 +5,7 @@ import * as EventHandlers from '../EventHandlers/EventHandlers.ts'
 import * as Dom from '../VirtualDom/VirtualDom.ts'
 
 // Keep the card detail node in place while the toast is delayed.
-export const renderCardLoadingPlaceholder = (): Dom.Node => [
-  boardCardLoadingPlaceholderNode,
-]
+export const renderCardLoadingPlaceholder = (): Dom.Node => [boardCardLoadingPlaceholderNode]
 
 export const renderCardLoading = (): Dom.Node => [
   boardCardLoadingNode,
