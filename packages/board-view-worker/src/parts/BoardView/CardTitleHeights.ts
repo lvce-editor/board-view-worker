@@ -64,6 +64,7 @@ const fillHeights = async (
   const cacheKey =
     cache &&
     `https://board-title-heights.invalid/${await hash(
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- navigator is missing in some Node.js test environments
       JSON.stringify([boardId, globalThis.navigator?.userAgent, titleWidth, titleFont, titleFontSize, titleLineHeight]),
     )}`
   const cached = await readCachedHeights(cache, cacheKey)
@@ -87,6 +88,7 @@ const fillHeights = async (
       }),
     )
   }
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- cacheMiss is set by the async callbacks awaited above; TypeScript keeps the initial narrowing
   if (cacheMiss && cacheKey && !signal.aborted) {
     await writeCardCache(cache, cacheKey, Response.json(Object.fromEntries(updated)))
   }

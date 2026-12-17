@@ -135,7 +135,7 @@ export const getFirstVisibleCardId = (list: Readonly<CardList>, viewport: CardVi
   const { cards } = list
   if (cards.length === 0) return undefined
   const offsets = viewport && getMeasuredOffsets(list, viewport)
-  if (!offsets || !viewport) return cards[0].card.id
+  if (!offsets) return cards[0].card.id
   const { scrollTop } = viewport
   let index = lowerBound(offsets, scrollTop)
   if (index > 0 && (index >= offsets.length || offsets[index] > scrollTop)) index--

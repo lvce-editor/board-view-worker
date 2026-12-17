@@ -14,9 +14,12 @@ export const cacheRequestUrl = async (source: string, token: string): Promise<st
   }
 }
 
+// Cache Storage is missing in insecure contexts and in Node.js.
+export const getCacheStorage = (): CacheStorage | undefined => globalThis.caches
+
 export const openCardCache = async (name: string): Promise<Cache | undefined> => {
   try {
-    return await globalThis.caches?.open(name)
+    return await getCacheStorage()?.open(name)
   } catch {
     return undefined
   }

@@ -652,7 +652,7 @@ const renderCardList = (
       activeCardId === card.id,
     )
   const children = list ? renderCardWindow(list, viewport, toNode) : []
-  const activeRendered = children.some(([node]) => node?.id === activeCardElementId)
+  const activeRendered = children.some((node) => node.at(0)?.id === activeCardElementId)
   const hasCards = Boolean(list?.cards.length)
   return Dom.div('BoardCardsViewport', [
     [

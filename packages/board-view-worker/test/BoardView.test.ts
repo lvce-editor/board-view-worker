@@ -1813,7 +1813,7 @@ test('a late detail response cannot replace the next card or reopen a closed dia
   await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
   const signal = jest.mocked(host.loadCard).mock.calls[0]?.[1]
   await view.handleEvent?.({ name: 'board-card-cancel', type: 'click' })
-  expect(signal?.aborted).toBe(true)
+  expect(signal.aborted).toBe(true)
   await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
   await flush()
   pending.resolve({ activities: [], attachments: [], desc: 'Stale details' })

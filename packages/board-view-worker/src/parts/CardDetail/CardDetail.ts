@@ -348,6 +348,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     const { editDesc: currentEditDesc, editDescription: isEditingDescription, editingCard: currentEditingCard } = state
     if (requestGeneration !== descriptionGeneration) return
     pendingDescriptionKey = undefined
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- disposed is set by dispose() while awaiting; TypeScript keeps the narrowing from before the await
     if (disposed || isEditingDescription || currentEditDesc !== text || currentEditingCard?.id !== cardId) return
     state = { ...state, ...preview, descriptionRendering: false }
     notify()
@@ -398,7 +399,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     if (!editingCard || detailsError || detailsLoading) return true
     if (postingComment) return false
     const name = editName?.trim() || editingCard.name
-    if (name === editingCard.name && editDesc === (details?.desc ?? editingCard.desc ?? '')) return true
+    if (name === editingCard.name && editDesc === (details?.desc ?? editingCard.desc)) return true
     const save = persistCard(editingCard, name, editDesc)
     cardSave = save
     try {
@@ -552,6 +553,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
         if (listId) await host.moveCard(listId)
         else await host.archiveCard()
         const { editingCard } = state
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- disposed is set by dispose() while awaiting; TypeScript keeps the narrowing from before the await
         if (disposed || !editingCard) return
         host.applyChange(listId ? { idList: listId } : null)
         if (listId) state = { ...state, editingCard: { ...editingCard, idList: listId } }
@@ -647,6 +649,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       // Keep the existing staged opening on a cold load.
       const { details: previousDetails } = state
       const preview = previousDetails ? undefined : await prepareDescription(details.desc)
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- disposed is set by dispose() while awaiting; TypeScript keeps the narrowing from before the await
       if (!disposed) showDetails(details, false, preview)
     } catch {
       if (disposed) return

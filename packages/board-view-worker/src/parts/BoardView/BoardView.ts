@@ -720,6 +720,7 @@ export const createInstance = async (
   const loadBoards = async (signal: Readonly<AbortSignal>, requestGeneration: number): Promise<void> => {
     if (disposed || generation !== requestGeneration) return
     const boards = await host.boards(signal)
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- disposed and generation are changed by dispose() and newer requests while awaiting; TypeScript keeps the narrowing from before the await
     if (disposed || generation !== requestGeneration) return
     if (rememberBoardNames(boards)) void saveBoardPreferences()
     const { boardId } = state
@@ -774,10 +775,12 @@ export const createInstance = async (
       if (automatic) await restoreCachedBoards(signal)
       if (disposed || generation !== requestGeneration) return
       const result = await host.status(AbortSignal.any([signal, AbortSignal.timeout(15_000)]))
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- disposed and generation are changed by dispose() and newer requests while awaiting; TypeScript keeps the narrowing from before the await
       if (disposed || generation !== requestGeneration) return
       if (result.connected && result.configured) {
         state = { ...state, accountConnected: true, providerSelected: true }
         await loadBoards(signal, requestGeneration)
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- disposed and generation are changed by dispose() and newer requests while awaiting; TypeScript keeps the narrowing from before the await
         if (disposed || generation !== requestGeneration) return
       } else {
         showDisconnectedAccount(result.configured, !automatic && providerSelected)
@@ -844,6 +847,7 @@ export const createInstance = async (
       state = { ...state, authorizationUrl: url }
       await notify()
       await waitForAuthorization(signal, returnTarget)
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- disposed and generation are changed by dispose() and newer requests while awaiting; TypeScript keeps the narrowing from before the await
       if (disposed || generation !== requestGeneration) return
       state = {
         ...state,
@@ -902,6 +906,7 @@ export const createInstance = async (
       state = { ...state, authorizationUrl: url }
       await notify()
       await waitForAuthorization(signal, returnTarget, true)
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- disposed and generation are changed by dispose() and newer requests while awaiting; TypeScript keeps the narrowing from before the await
       if (disposed || generation !== requestGeneration) return
       await connect()
     } catch {
@@ -971,6 +976,7 @@ export const createInstance = async (
       // Keep the list virtualized when the new card and its focus target arrive.
       if (listViewportById.has(card.idList)) {
         await cardTitleHeights.ensure(card.name)
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- disposed and generation are changed by dispose() and newer requests while awaiting; TypeScript keeps the narrowing from before the await
         if (disposed || generation !== requestGeneration) return
       }
       const updated = {
@@ -1330,6 +1336,7 @@ export const createInstance = async (
     boardRefreshTimer = setTimeout(() => {
       void refreshBoard().finally(scheduleBoardRefresh)
     }, boardRefreshInterval)
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- in browser workers setTimeout returns a number without unref; Node.js timers have it
     boardRefreshTimer.unref?.()
   }
   const openCard = (id: string): void => {
@@ -1357,7 +1364,7 @@ export const createInstance = async (
     state = {
       ...state,
       board: undefined,
-      boardId: name?.startsWith('board-select:') ? name.slice('board-select:'.length) : '',
+      boardId: name.startsWith('board-select:') ? name.slice('board-select:'.length) : '',
       editingCardId: undefined,
       error: undefined,
       loading: false,
@@ -1396,6 +1403,7 @@ export const createInstance = async (
       host.session.set(result.boardId, { board })
       state = { ...state, board, loading: false }
       await syncTab(board.name, board.faviconUrl)
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- disposed and generation are changed by dispose() and newer requests while awaiting; TypeScript keeps the narrowing from before the await
       if (disposed || requestGeneration !== generation) return
       refreshFavicon(result.boardId, board, requestGeneration)
       const card = board.cards.find((item) => item.id === id)
@@ -1487,7 +1495,7 @@ export const createInstance = async (
       openNewCard(name.slice('board-add:'.length))
       return true
     }
-    const actions: Readonly<Record<string, () => void | Promise<void>>> = {
+    const actions: Readonly<Record<string, (() => void | Promise<void>) | undefined>> = {
       'board-authorize': authorize,
       'board-authorize-covers': authorizeCovers,
       'board-cancel-authorization': cancelAuthorization,

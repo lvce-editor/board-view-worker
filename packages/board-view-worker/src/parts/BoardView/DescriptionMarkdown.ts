@@ -66,7 +66,8 @@ const parseAutoLink = (text: string, index: number): InlineToken | undefined => 
   autoLinkPattern.lastIndex = index
   const match = autoLinkPattern.exec(text)
   if (!match) return undefined
-  const [, enclosed, bare] = match
+  // Only one alternative of the pattern matches, so the other group is undefined.
+  const [, enclosed, bare] = match as unknown as readonly [string, string | undefined, string]
   const label = enclosed ?? trimBareUrl(bare)
   const url = parseHttpUrl(label)
   if (!url) return undefined

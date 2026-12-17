@@ -292,7 +292,7 @@ test('updates only the selected card title and description through the LVCE back
 test('rejects authorization links outside the trusted backend callback launcher', async () => {
   for (const url of ['https://evil.test/auth/trello/connect?ticket=x', 'https://backend.test/redirect?ticket=x']) {
     const client = createTrelloClient(configuration, requestWith({ url }))
-    await expect(client.authorize(new AbortController().signal)).rejects.toThrow()
+    await expect(client.authorize(new AbortController().signal)).rejects.toThrow('Unable to load this board. Check your connection and try again.')
   }
 })
 

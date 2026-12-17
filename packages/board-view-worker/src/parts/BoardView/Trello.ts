@@ -3,7 +3,7 @@
 import type { Node } from '../VirtualDom/VirtualDom.ts'
 import { resolveBackendConfiguration, type BackendConfiguration } from '../BackendConfiguration/BackendConfiguration.ts'
 import { createBoardFavicon, type FaviconBackground } from './BoardFavicon.ts'
-import { cacheRequestUrl, cardDetailsCache, cardImagesCache, openCardCache, readCardCache, writeCardCache } from './CardCache.ts'
+import { cacheRequestUrl, cardDetailsCache, cardImagesCache, getCacheStorage, openCardCache, readCardCache, writeCardCache } from './CardCache.ts'
 import { normalizeActivity, normalizeAttachment, normalizeDetails, type CardActivity, type CardAttachment, type CardDetails } from './CardDetails.ts'
 import { loadDescriptionImages, loadImage, trelloImageUrl } from './DescriptionImages.ts'
 import { loadBackgroundImage } from './LoadBackgroundImage.ts'
@@ -347,7 +347,7 @@ const boardCacheEntry = async (
     }
   | undefined
 > => {
-  if (!config.baseUrl || !config.accessToken || !globalThis.caches) return undefined
+  if (!config.baseUrl || !config.accessToken || !getCacheStorage()) return undefined
   const baseUrl = URL.parse(config.baseUrl)
   if (!baseUrl || !['https:', 'http:'].includes(baseUrl.protocol)) return undefined
   // Keep one entry per URL while restricting reuse to the current LVCE credential.
@@ -396,7 +396,7 @@ export const createTrelloClient = (
   const clearSnapshots = async (): Promise<void> => {
     snapshotRevision++
     try {
-      await globalThis.caches?.delete(boardSnapshotCache)
+      await getCacheStorage()?.delete(boardSnapshotCache)
     } catch {
       // Cache Storage is best-effort.
     }
@@ -404,7 +404,7 @@ export const createTrelloClient = (
   const clearPickerCache = async (): Promise<void> => {
     pickerRevision++
     try {
-      await globalThis.caches?.delete(boardPickerCache)
+      await getCacheStorage()?.delete(boardPickerCache)
     } catch {
       // Cache Storage is best-effort.
     }
@@ -417,6 +417,7 @@ export const createTrelloClient = (
       const response = await readCardCache(entry.cache, entry.key)
       if (response?.headers.get(boardCredentialHeader) !== entry.credential) return undefined
       const data: unknown = await response.json()
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the revision counter and signal can change while awaiting; TypeScript keeps the narrowing from before the await
       if (revision !== pickerRevision || signal.aborted || !Array.isArray(data)) return undefined
       const boards = data.map(normalizeCachedBoard)
       return boards.every((board) => board !== undefined) ? boards : undefined
@@ -569,8 +570,8 @@ export const createTrelloClient = (
     cacheRevision++
     try {
       await Promise.all([
-        globalThis.caches?.delete(cardDetailsCache),
-        globalThis.caches?.delete(cardImagesCache),
+        getCacheStorage()?.delete(cardDetailsCache),
+        getCacheStorage()?.delete(cardImagesCache),
         clearPickerCache(),
         clearSnapshots(),
       ])
@@ -637,6 +638,7 @@ export const createTrelloClient = (
       const response = await readCardCache(entry.cache, entry.key)
       if (response?.headers.get(boardCredentialHeader) !== entry.credential) return undefined
       const board = await normalizeBoard(await response.json(), config.baseUrl, signal, true)
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the revision counter and signal can change while awaiting; TypeScript keeps the narrowing from before the await
       if (revision === snapshotRevision && !signal.aborted) return board
     } catch {
       // Misses, unreadable snapshots and unavailable storage use the network.

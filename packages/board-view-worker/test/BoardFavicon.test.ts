@@ -48,5 +48,5 @@ test('propagates cancellation rather than producing a stale image', async () => 
     controller.abort()
     throw controller.signal.reason
   })
-  await expect(createBoardFavicon({ image: 'https://backgrounds.test/photo.png' }, controller.signal, request)).rejects.toThrow()
+  await expect(createBoardFavicon({ image: 'https://backgrounds.test/photo.png' }, controller.signal, request)).rejects.toThrow('aborted')
 })
