@@ -1,9 +1,4 @@
-import {
-  activate as activateExtensionApi,
-  executeCommand,
-  registerCommand,
-  registerView,
-} from '@lvce-editor/api'
+import { activate as activateExtensionApi, executeCommand, registerCommand, registerView } from '@lvce-editor/api'
 import { getBoardPath, getUrl, isBoardPath } from '../BoardUrl/BoardUrl.ts'
 import { view, viewId } from '../BoardView/BoardView.ts'
 
@@ -19,10 +14,7 @@ const showBoardLayout = async (): Promise<void> => {
       if (typeof assetDir === 'string') {
         if (!isBoardPath(url.pathname)) url.hash = ''
         url.pathname = getBoardPath(url.href, assetDir)
-        await executeCommand(
-          'Layout.setPathName',
-          `${url.pathname}${url.search}${url.hash}`,
-        )
+        await executeCommand('Layout.setPathName', `${url.pathname}${url.search}${url.hash}`)
       }
     } else {
       await executeCommand('Layout.setHash', '')

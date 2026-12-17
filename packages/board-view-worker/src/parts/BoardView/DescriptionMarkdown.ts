@@ -7,10 +7,7 @@ type InlineToken = {
   readonly node: Dom.Node
 }
 
-const parseLinkToken = (
-  text: string,
-  index: number,
-): InlineToken | undefined => {
+const parseLinkToken = (text: string, index: number): InlineToken | undefined => {
   const image = text.startsWith('![', index)
   if (!image && !text.startsWith('[', index)) return undefined
   const labelStart = index + (image ? 2 : 1)
@@ -62,15 +59,8 @@ const trimBareUrl = (value: string): string => {
   return value.slice(0, end)
 }
 
-const parseAutoLink = (
-  text: string,
-  index: number,
-): InlineToken | undefined => {
-  if (
-    text[index] !== '<' &&
-    index > 0 &&
-    urlContinuation.test(text[index - 1])
-  ) {
+const parseAutoLink = (text: string, index: number): InlineToken | undefined => {
+  if (text[index] !== '<' && index > 0 && urlContinuation.test(text[index - 1])) {
     return undefined
   }
   autoLinkPattern.lastIndex = index
@@ -86,10 +76,7 @@ const parseAutoLink = (
   }
 }
 
-const parseFormattedToken = (
-  text: string,
-  index: number,
-): InlineToken | undefined => {
+const parseFormattedToken = (text: string, index: number): InlineToken | undefined => {
   const bold = text.startsWith('**', index)
   let marker = ''
   if (bold) {
@@ -104,10 +91,7 @@ const parseFormattedToken = (
   const type = bold ? VirtualDomElements.Strong : VirtualDomElements.Code
   return {
     endIndex: endIndex + marker.length,
-    node: [
-      { childCount: 1, type: type },
-      ...Dom.textNode(text.slice(contentStart, endIndex)),
-    ],
+    node: [{ childCount: 1, type: type }, ...Dom.textNode(text.slice(contentStart, endIndex))],
   }
 }
 
@@ -116,10 +100,7 @@ const renderInline = (text: string): readonly Dom.Node[] => {
   let textStart = 0
   let index = 0
   while (index < text.length) {
-    const token =
-      parseLinkToken(text, index) ||
-      parseFormattedToken(text, index) ||
-      parseAutoLink(text, index)
+    const token = parseLinkToken(text, index) || parseFormattedToken(text, index) || parseAutoLink(text, index)
     if (!token) {
       index++
       continue
@@ -137,9 +118,7 @@ const renderInline = (text: string): readonly Dom.Node[] => {
   return children
 }
 
-const parseHeading = (
-  line: string,
-): { readonly level: number; readonly text: string } | undefined => {
+const parseHeading = (line: string): { readonly level: number; readonly text: string } | undefined => {
   let level = 0
   while (line[level] === '#' && level < 6) level++
   if (level === 0 || line[level] !== ' ') return undefined
@@ -148,10 +127,7 @@ const parseHeading = (
 }
 
 const parseListItem = (line: string): string | undefined => {
-  if (
-    (line.startsWith('- ') || line.startsWith('* ') || line.startsWith('+ ')) &&
-    line.length > 2
-  ) {
+  if ((line.startsWith('- ') || line.startsWith('* ') || line.startsWith('+ ')) && line.length > 2) {
     return line.slice(2)
   }
   return undefined
@@ -163,14 +139,8 @@ export const renderDescriptionMarkdown = (text: string): Dom.Node => {
   let list: string[] = []
   const flushParagraph = (): void => {
     if (paragraph.length === 0) return
-    const inline = paragraph.flatMap((line, index) => [
-      ...(index ? [Dom.textNode('\n')] : []),
-      ...renderInline(line),
-    ])
-    blocks.push([
-      { childCount: inline.length, type: VirtualDomElements.P },
-      ...inline.flat(),
-    ])
+    const inline = paragraph.flatMap((line, index) => [...(index ? [Dom.textNode('\n')] : []), ...renderInline(line)])
+    blocks.push([{ childCount: inline.length, type: VirtualDomElements.P }, ...inline.flat()])
     paragraph = []
   }
   const flushList = (): void => {
@@ -179,10 +149,7 @@ export const renderDescriptionMarkdown = (text: string): Dom.Node => {
       { childCount: list.length, type: VirtualDomElements.Ul },
       ...list.flatMap((item) => {
         const inline = renderInline(item)
-        return [
-          { childCount: inline.length, type: VirtualDomElements.Li },
-          ...inline.flat(),
-        ]
+        return [{ childCount: inline.length, type: VirtualDomElements.Li }, ...inline.flat()]
       }),
     ])
     list = []
@@ -197,13 +164,7 @@ export const renderDescriptionMarkdown = (text: string): Dom.Node => {
     } else if (heading) {
       flushParagraph()
       flushList()
-      blocks.push(
-        Dom.heading(
-          heading.level as 1 | 2 | 3 | 4 | 5 | 6,
-          'BoardDescriptionHeading',
-          renderInline(heading.text),
-        ),
-      )
+      blocks.push(Dom.heading(heading.level as 1 | 2 | 3 | 4 | 5 | 6, 'BoardDescriptionHeading', renderInline(heading.text)))
     } else if (item) {
       flushParagraph()
       list.push(item)

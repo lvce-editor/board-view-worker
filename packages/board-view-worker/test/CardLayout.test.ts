@@ -40,9 +40,7 @@ test('renders a flat window with one spacer above and one below the cards', () =
   const bottom = rest.pop()!
   expect(top).toMatchObject({ childCount: 0, className: 'BoardCardsSpacer' })
   expect(bottom).toMatchObject({ childCount: 0, className: 'BoardCardsSpacer' })
-  expect(rest.map((node) => node.name)).toEqual(
-    Array.from({ length: 8 }, (_, i) => `board-card:card-${38 + i}`),
-  )
+  expect(rest.map((node) => node.name)).toEqual(Array.from({ length: 8 }, (_, i) => `board-card:card-${38 + i}`))
   expect(top.style).toBe(`height:${38 * step}px`)
   expect(bottom.style).toBe(`height:${(100 - 46) * step}px`)
 })
@@ -52,11 +50,7 @@ test('scrolling moves cards between the spacers', () => {
   const atTop = renderCardWindow(list, viewport, renderCard)
   expect(atTop[0][0].style).toBe('height:0px')
   expect(atTop[1][0].name).toBe('board-card:card-0')
-  const atEnd = renderCardWindow(
-    list,
-    { ...viewport, scrollTop: 100 * step },
-    renderCard,
-  )
+  const atEnd = renderCardWindow(list, { ...viewport, scrollTop: 100 * step }, renderCard)
   expect(atEnd.at(-1)![0].style).toBe('height:0px')
   expect(atEnd.at(-2)![0].name).toBe('board-card:card-99')
 })
@@ -80,15 +74,9 @@ test('navigates cards with arrow, Home and End keys', () => {
 test('activates the first visible card when the list receives focus', () => {
   const viewport = { height: 5 * step, scrollTop: 0, width: 300 }
   expect(getFirstVisibleCardId(list, viewport)).toBe('card-0')
-  expect(
-    getFirstVisibleCardId(list, { ...viewport, scrollTop: 10 * step }),
-  ).toBe('card-10')
-  expect(
-    getFirstVisibleCardId(list, { ...viewport, scrollTop: 10 * step + 5 }),
-  ).toBe('card-10')
-  expect(
-    getFirstVisibleCardId(list, { ...viewport, scrollTop: 10 * step - 5 }),
-  ).toBe('card-9')
+  expect(getFirstVisibleCardId(list, { ...viewport, scrollTop: 10 * step })).toBe('card-10')
+  expect(getFirstVisibleCardId(list, { ...viewport, scrollTop: 10 * step + 5 })).toBe('card-10')
+  expect(getFirstVisibleCardId(list, { ...viewport, scrollTop: 10 * step - 5 })).toBe('card-9')
   expect(getFirstVisibleCardId(list, undefined)).toBe('card-0')
 })
 

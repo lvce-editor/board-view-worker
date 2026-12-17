@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict'
 import { cp, readFile, rm } from 'node:fs/promises'
-import {
-  createServer,
-  type IncomingMessage,
-  type ServerResponse,
-} from 'node:http'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { extname, join, resolve, sep } from 'node:path'
 import { chromium } from 'playwright'
 import { root } from './root.ts'
@@ -25,17 +21,11 @@ const mimeTypes: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.ico': 'image/x-icon',
 }
-const serve = async (
-  request: IncomingMessage,
-  response: ServerResponse,
-): Promise<void> => {
+const serve = async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
   try {
     const url = new URL(request.url || '/', 'http://localhost')
     assert.ok(url.pathname.startsWith(prefix))
-    const file = resolve(
-      directory,
-      decodeURIComponent(url.pathname.slice(prefix.length)),
-    )
+    const file = resolve(directory, decodeURIComponent(url.pathname.slice(prefix.length)))
     assert.ok(file === directory || file.startsWith(directory + sep))
     const target = extname(file) ? file : join(file, 'index.html')
     const content = await readFile(target)
@@ -46,8 +36,7 @@ const serve = async (
     } else {
       response.writeHead(200, {
         'Cross-Origin-Embedder-Policy': 'require-corp',
-        'Content-Type':
-          mimeTypes[extname(target)] || 'application/octet-stream',
+        'Content-Type': mimeTypes[extname(target)] || 'application/octet-stream',
       })
     }
     response.end(content)
@@ -75,9 +64,7 @@ try {
   await testBoardSelection(browser, baseUrl)
 } finally {
   await browser?.close()
-  await new Promise<void>((resolve, reject) =>
-    server.close((error) => (error ? reject(error) : resolve())),
-  )
+  await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))
   await rm(directory, { recursive: true, force: true })
   await cp(join(root, '.tmp', 'package'), directory, { recursive: true })
 }

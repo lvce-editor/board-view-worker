@@ -1,21 +1,9 @@
-import {
-  text,
-  VirtualDomElements,
-  type VirtualDomNode,
-} from '@lvce-editor/virtual-dom-worker'
+import { text, VirtualDomElements, type VirtualDomNode } from '@lvce-editor/virtual-dom-worker'
 import type { Node } from '../VirtualDom/VirtualDom.ts'
-import {
-  cacheRequestUrl,
-  cardImagesCache,
-  openCardCache,
-  readCardCache,
-  writeCardCache,
-} from './CardCache.ts'
+import { cacheRequestUrl, cardImagesCache, openCardCache, readCardCache, writeCardCache } from './CardCache.ts'
 
-const trelloAttachmentPath =
-  /^\/1\/cards\/[\da-f]{24}\/attachments\/[\da-f]{24}\/(?:previews\/[\da-f]{24}\/)?download(?:\/|$)/u
-export const imageMimePattern =
-  /^image\/(?:png|jpeg|webp|avif|gif|bmp|x-icon|vnd\.microsoft\.icon)$/u
+const trelloAttachmentPath = /^\/1\/cards\/[\da-f]{24}\/attachments\/[\da-f]{24}\/(?:previews\/[\da-f]{24}\/)?download(?:\/|$)/u
+export const imageMimePattern = /^image\/(?:png|jpeg|webp|avif|gif|bmp|x-icon|vnd\.microsoft\.icon)$/u
 const imageByteLimit = 8 * 1024 * 1024
 const previewHeightLimit = 420
 
@@ -23,8 +11,7 @@ export const trelloImageUrl = (source: string): string | undefined => {
   const url = URL.parse(source)
   if (
     !url ||
-    (url.origin !== 'https://trello.com' &&
-      url.origin !== 'https://api.trello.com') ||
+    (url.origin !== 'https://trello.com' && url.origin !== 'https://api.trello.com') ||
     url.username ||
     url.password ||
     !trelloAttachmentPath.test(url.pathname)
@@ -34,10 +21,7 @@ export const trelloImageUrl = (source: string): string | undefined => {
   return url.href
 }
 
-const readImage = async (
-  body: Readonly<ReadableStream<Uint8Array>>,
-  mime: string,
-): Promise<Blob | undefined> => {
+const readImage = async (body: Readonly<ReadableStream<Uint8Array>>, mime: string): Promise<Blob | undefined> => {
   const reader = body.getReader()
   const chunks: Uint8Array<ArrayBuffer>[] = []
   let size = 0
@@ -63,10 +47,7 @@ export interface PreparedImage {
   readonly style: string
 }
 
-type AttachmentDownload = (
-  url: string,
-  signal: Readonly<AbortSignal>,
-) => Promise<Response>
+type AttachmentDownload = (url: string, signal: Readonly<AbortSignal>) => Promise<Response>
 
 export const loadImage = async (
   src: string,
@@ -79,9 +60,7 @@ export const loadImage = async (
     const downloadUrl = trelloImageUrl(src)
     const token = downloadUrl ? await getToken() : ''
     const cache = await openCardCache(cardImagesCache)
-    const key = cache
-      ? await cacheRequestUrl(downloadUrl || src, token)
-      : undefined
+    const key = cache ? await cacheRequestUrl(downloadUrl || src, token) : undefined
     const cached = await readCardCache(cache, key)
     signal.throwIfAborted()
     const response =
@@ -94,8 +73,7 @@ export const loadImage = async (
             signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
           }))
     const mime = response.headers.get('content-type')?.split(';', 1)[0]
-    if (!mime || !response.ok || !response.body || !imageMimePattern.test(mime))
-      return undefined
+    if (!mime || !response.ok || !response.body || !imageMimePattern.test(mime)) return undefined
     const blob = await readImage(response.body, mime)
     if (!blob) return undefined
     const bitmap = await createImageBitmap(blob)
@@ -131,11 +109,7 @@ export const loadDescriptionImages = async (
   const images = new Map<string, Promise<PreparedImage | undefined>>()
   return Promise.all(
     markdown.map(async (node): Promise<VirtualDomNode> => {
-      if (
-        node.type !== VirtualDomElements.Img ||
-        typeof node['src'] !== 'string'
-      )
-        return node
+      if (node.type !== VirtualDomElements.Img || typeof node['src'] !== 'string') return node
       const { src } = node
       let image = images.get(src)
       if (!image) {
@@ -144,11 +118,7 @@ export const loadDescriptionImages = async (
       }
       const prepared = await image
       if (!prepared && trelloImageUrl(src)) {
-        return text(
-          typeof node.alt === 'string' && node.alt
-            ? node.alt
-            : 'Image unavailable',
-        )
+        return text(typeof node.alt === 'string' && node.alt ? node.alt : 'Image unavailable')
       }
       return {
         ...node,

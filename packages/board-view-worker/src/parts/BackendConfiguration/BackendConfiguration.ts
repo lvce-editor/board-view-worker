@@ -17,8 +17,7 @@ const defaultHost: BackendConfigurationHost = {
   getAccessToken,
   getPreference,
 }
-const getString = (value: unknown): string =>
-  typeof value === 'string' ? value.trim() : ''
+const getString = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
 const normalize = (value: string): string => {
   let end = value.length
   while (end > 0 && value[end - 1] === '/') end--
@@ -32,9 +31,7 @@ const read = async (operation: () => Promise<unknown>): Promise<unknown> => {
   }
 }
 
-export const resolveBackendConfiguration = async (
-  host: BackendConfigurationHost = defaultHost,
-): Promise<BackendConfiguration> => {
+export const resolveBackendConfiguration = async (host: BackendConfigurationHost = defaultHost): Promise<BackendConfiguration> => {
   const [configured, editor] = await Promise.all([
     read(() => host.getPreference('chat2.backendUrl')),
     read(() => host.executeCommand('Layout.getBackendUrl')),
@@ -42,11 +39,8 @@ export const resolveBackendConfiguration = async (
   const editorBaseUrl = getString(editor)
   const baseUrl = getString(configured) || editorBaseUrl
   // Never forward the editor's access token to a preference-supplied backend.
-  const usesEditorBackend = Boolean(
-    baseUrl && editorBaseUrl && normalize(baseUrl) === normalize(editorBaseUrl),
-  )
-  const refresh = async (mode: 'if-needed' | 'always'): Promise<string> =>
-    getString(await read(() => host.getAccessToken({ refresh: mode })))
+  const usesEditorBackend = Boolean(baseUrl && editorBaseUrl && normalize(baseUrl) === normalize(editorBaseUrl))
+  const refresh = async (mode: 'if-needed' | 'always'): Promise<string> => getString(await read(() => host.getAccessToken({ refresh: mode })))
   return {
     accessToken: usesEditorBackend ? await refresh('if-needed') : '',
     baseUrl,

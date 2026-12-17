@@ -1,9 +1,5 @@
 import type { ViewEvent } from '@lvce-editor/api'
-import type {
-  CardAttachment,
-  CardActivity,
-  CardDetails,
-} from '../BoardView/CardDetails.ts'
+import type { CardAttachment, CardActivity, CardDetails } from '../BoardView/CardDetails.ts'
 import type { TrelloCard, TrelloList } from '../BoardView/Trello.ts'
 import type { Node } from '../VirtualDom/VirtualDom.ts'
 
@@ -80,9 +76,7 @@ export interface CardDetailHost {
   readonly updateCard: (name: string, desc: string) => Promise<TrelloCard>
 }
 
-export type DispatchCardDetail = (
-  action: CardDetailAction,
-) => void | Promise<void>
+export type DispatchCardDetail = (action: CardDetailAction) => void | Promise<void>
 export type ConnectCardDetail = (host: CardDetailHost) => DispatchCardDetail
 
 export type CardDetailHostMethod = keyof CardDetailHost

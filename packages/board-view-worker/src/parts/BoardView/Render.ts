@@ -1,28 +1,13 @@
 import type { VirtualDomNode } from '@lvce-editor/virtual-dom-worker'
 import { AriaRoles } from '@lvce-editor/virtual-dom-worker'
-import {
-  mergeClassNames,
-  VirtualDomElements,
-} from '@lvce-editor/virtual-dom-worker'
-import type {
-  BoardError,
-  TrelloBoard,
-  TrelloBoardSummary,
-  TrelloCard,
-  TrelloSearchResult,
-} from './Trello.ts'
+import { mergeClassNames, VirtualDomElements } from '@lvce-editor/virtual-dom-worker'
+import type { BoardError, TrelloBoard, TrelloBoardSummary, TrelloCard, TrelloSearchResult } from './Trello.ts'
 import { getBoardHash } from '../BoardUrl/BoardUrl.ts'
 /* eslint-disable unicorn/max-nested-calls */
 import * as EventHandlers from '../EventHandlers/EventHandlers.ts'
 import * as UiStrings from '../UiStrings/UiStrings.ts'
 import * as Dom from '../VirtualDom/VirtualDom.ts'
-import {
-  canVirtualize,
-  getCardHeight,
-  renderCardWindow,
-  type CardList,
-  type CardViewport,
-} from './CardLayout.ts'
+import { canVirtualize, getCardHeight, renderCardWindow, type CardList, type CardViewport } from './CardLayout.ts'
 import { maxTrelloTextLength } from './TrelloLimits.ts'
 
 const imgRole = 'img'
@@ -72,50 +57,28 @@ export interface BoardState {
   readonly searchResults?: readonly TrelloSearchResult[]
 }
 
-const authorizationActions = (
-  state: Readonly<BoardState>,
-  action: string,
-  label: string,
-): readonly Dom.Node[] => {
+const authorizationActions = (state: Readonly<BoardState>, action: string, label: string): readonly Dom.Node[] => {
   const { authorizationUrl, authorizing, loading } = state
   const buttonLabel = authorizing ? 'Preparing connection…' : label
-  const buttonClass =
-    action === 'board-authorize' ? primaryButtonClass : 'BoardButton'
+  const buttonClass = action === 'board-authorize' ? primaryButtonClass : 'BoardButton'
   return [
     authorizationUrl
       ? Dom.link(authorizationUrl, 'Continue to Trello', primaryButtonClass)
       : Dom.button(action, buttonLabel, buttonClass, {
           disabled: loading || Boolean(authorizing),
         }),
-    ...(authorizing
-      ? [
-          Dom.button(
-            'board-cancel-authorization',
-            'Stop waiting',
-            'BoardButton',
-          ),
-        ]
-      : []),
+    ...(authorizing ? [Dom.button('board-cancel-authorization', 'Stop waiting', 'BoardButton')] : []),
   ]
 }
 
-const renderComposer = (
-  state: BoardState,
-  listId: string,
-  listName: string,
-): Dom.Node => {
+const renderComposer = (state: BoardState, listId: string, listName: string): Dom.Node => {
   const { authorizing, cardDraft: draft, loading } = state
   const busy = loading || Boolean(authorizing)
   if (draft?.listId !== listId)
-    return Dom.button(
-      `board-add:${listId}`,
-      'Add a card',
-      'BoardButton BoardAddCard',
-      {
-        ariaLabel: `Add a card to ${listName}`,
-        disabled: Boolean(draft?.saving) || busy,
-      },
-    )
+    return Dom.button(`board-add:${listId}`, 'Add a card', 'BoardButton BoardAddCard', {
+      ariaLabel: `Add a card to ${listName}`,
+      disabled: Boolean(draft?.saving) || busy,
+    })
   return Dom.form('board-create-card', 'BoardCardComposer', [
     [
       {
@@ -135,20 +98,9 @@ const renderComposer = (
         value: draft.title,
       },
     ],
-    ...(draft.error
-      ? [[boardCardErrorNode, ...Dom.textNode(draft.error.message)]]
-      : []),
+    ...(draft.error ? [[boardCardErrorNode, ...Dom.textNode(draft.error.message)]] : []),
     ...(draft.error?.code === 'TRELLO_WRITE_DENIED'
-      ? [
-          Dom.div(
-            'BoardCardActions',
-            authorizationActions(
-              state,
-              'board-reconnect-card',
-              'Reconnect Trello',
-            ),
-          ),
-        ]
+      ? [Dom.div('BoardCardActions', authorizationActions(state, 'board-reconnect-card', 'Reconnect Trello'))]
       : []),
     Dom.div('BoardCardActions', [
       [
@@ -156,11 +108,7 @@ const renderComposer = (
           buttonType: 'submit',
           childCount: 1,
           className: primaryButtonClass,
-          disabled:
-            draft.saving ||
-            busy ||
-            !draft.title.trim() ||
-            draft.title.trim().length > maxTrelloTextLength,
+          disabled: draft.saving || busy || !draft.title.trim() || draft.title.trim().length > maxTrelloTextLength,
           type: VirtualDomElements.Button,
         },
         ...Dom.textNode(draft.saving ? 'Adding…' : 'Add card'),
@@ -172,11 +120,7 @@ const renderComposer = (
   ])
 }
 
-const renderBoardTile = (
-  board: TrelloBoardSummary,
-  loading: boolean,
-  ariaLabel = `Open ${board.name}`,
-): Dom.Node => {
+const renderBoardTile = (board: TrelloBoardSummary, loading: boolean, ariaLabel = `Open ${board.name}`): Dom.Node => {
   const { backgroundImage } = board
   const image: Dom.Node = backgroundImage
     ? [
@@ -207,11 +151,8 @@ const renderBoardTile = (
       // eslint-disable-next-line virtual-dom/no-inline-style
       style: [
         board.backgroundColor && `background-color:${board.backgroundColor}`,
-        board.backgroundGradient &&
-          `background-image:${board.backgroundGradient}`,
-        board.backgroundColor &&
-          !board.backgroundGradient &&
-          'background-image:none',
+        board.backgroundGradient && `background-image:${board.backgroundGradient}`,
+        board.backgroundColor && !board.backgroundGradient && 'background-image:none',
       ]
         .filter(Boolean)
         .join(';'),
@@ -226,9 +167,7 @@ const renderBoardTile = (
 const renderBoardTiles = (state: BoardState): Dom.Node => {
   const { boards, loading, searchQuery = '' } = state
   const query = searchQuery.trim().toLocaleLowerCase()
-  const matchingBoards = query
-    ? boards.filter((board) => board.name.toLocaleLowerCase().includes(query))
-    : boards
+  const matchingBoards = query ? boards.filter((board) => board.name.toLocaleLowerCase().includes(query)) : boards
   return Dom.div(
     'BoardTileGrid',
     matchingBoards.map((board) => renderBoardTile(board, loading)),
@@ -236,50 +175,29 @@ const renderBoardTiles = (state: BoardState): Dom.Node => {
 }
 
 const renderBoardSearch = (state: BoardState): Dom.Node => {
-  const {
-    boards,
-    searchError,
-    searchLoading,
-    searchQuery = '',
-    searchResults = [],
-  } = state
+  const { boards, searchError, searchLoading, searchQuery = '', searchResults = [] } = state
   const query = searchQuery.trim().toLocaleLowerCase()
-  const matchingBoards = boards.some((board) =>
-    board.name.toLocaleLowerCase().includes(query),
-  )
+  const matchingBoards = boards.some((board) => board.name.toLocaleLowerCase().includes(query))
   const showEmpty = searchResults.length === 0 && !searchLoading && !searchError
-  const emptyContent = [
-    matchingBoards
-      ? renderBoardTiles(state)
-      : Dom.div('BoardSearchEmpty', [Dom.textNode('No boards or cards found')]),
-  ]
+  const emptyContent = [matchingBoards ? renderBoardTiles(state) : Dom.div('BoardSearchEmpty', [Dom.textNode('No boards or cards found')])]
   const renderSearchResult = (result: TrelloSearchResult): Dom.Node => {
     const isBoard = result.kind === 'board'
-    const boardName =
-      result.boardName ||
-      boards.find((board) => board.id === result.boardId)?.name
+    const boardName = result.boardName || boards.find((board) => board.id === result.boardId)?.name
     const context = [boardName, result.listName].filter(Boolean).join(' · ')
-    const contextNodes = context
-      ? [boardSearchResultContextNode, ...Dom.textNode(context)]
-      : []
+    const contextNodes = context ? [boardSearchResultContextNode, ...Dom.textNode(context)] : []
     return [
       {
         buttonType: 'button',
         childCount: 2,
         className: 'BoardSearchResult',
-        name: isBoard
-          ? `board-select:${result.id}`
-          : `board-search-card:${result.id}`,
+        name: isBoard ? `board-select:${result.id}` : `board-search-card:${result.id}`,
         onClick: EventHandlers.handleClick,
         type: VirtualDomElements.Button,
       },
       {
         ariaHidden: true,
         childCount: 0,
-        className: mergeClassNames(
-          'BoardSearchResultIcon',
-          isBoard ? 'BoardSearchBoardIcon' : 'BoardSearchCardIcon',
-        ),
+        className: mergeClassNames('BoardSearchResultIcon', isBoard ? 'BoardSearchBoardIcon' : 'BoardSearchCardIcon'),
         type: VirtualDomElements.Span,
       },
       {
@@ -292,10 +210,7 @@ const renderBoardSearch = (state: BoardState): Dom.Node => {
       ...contextNodes,
     ]
   }
-  const renderSearchGroup = (
-    label: string,
-    results: readonly TrelloSearchResult[],
-  ): readonly Dom.Node[] =>
+  const renderSearchGroup = (label: string, results: readonly TrelloSearchResult[]): readonly Dom.Node[] =>
     results.length > 0
       ? [
           [
@@ -332,20 +247,8 @@ const renderBoardSearch = (state: BoardState): Dom.Node => {
     ...(query
       ? [
           Dom.div('BoardSearchResults', [
-            ...(searchLoading
-              ? [
-                  Dom.div('BoardSearchStatus', [
-                    Dom.textNode('Searching Trello…'),
-                  ]),
-                ]
-              : []),
-            ...(searchError
-              ? [
-                  Dom.div('BoardSearchError', [
-                    Dom.textNode(searchError.message),
-                  ]),
-                ]
-              : []),
+            ...(searchLoading ? [Dom.div('BoardSearchStatus', [Dom.textNode('Searching Trello…')])] : []),
+            ...(searchError ? [Dom.div('BoardSearchError', [Dom.textNode(searchError.message)])] : []),
             ...renderSearchGroup(
               'Boards',
               searchResults.filter((result) => result.kind === 'board'),
@@ -363,8 +266,7 @@ const renderBoardSearch = (state: BoardState): Dom.Node => {
 
 const connectionHelp = (state: BoardState): string => {
   const { boards, error } = state
-  if (!error && boards.length === 0)
-    return 'No open boards found. Create a board in Trello, then refresh this list.'
+  if (!error && boards.length === 0) return 'No open boards found. Create a board in Trello, then refresh this list.'
   return 'Trello is connected. Choose a board to open it.'
 }
 
@@ -378,12 +280,7 @@ const renderConnection = (state: BoardState): readonly Dom.Node[] => {
         Dom.button('board-check-account', 'Refresh boards', 'BoardButton', {
           disabled: loading,
         }),
-        Dom.button(
-          'board-disconnect-account',
-          'Disconnect Trello',
-          'BoardButton',
-          { disabled: loading },
-        ),
+        Dom.button('board-disconnect-account', 'Disconnect Trello', 'BoardButton', { disabled: loading }),
       ]
     : [
         Dom.div('BoardCredentialsHelp', [
@@ -393,47 +290,24 @@ const renderConnection = (state: BoardState): readonly Dom.Node[] => {
               : 'Sign in to LVCE, then authorize Trello to read your boards and add cards.',
           ),
         ]),
-        Dom.div(
-          'BoardAuthorizationActions',
-          authorizationActions(state, 'board-authorize', 'Authorize Trello'),
-        ),
+        Dom.div('BoardAuthorizationActions', authorizationActions(state, 'board-authorize', 'Authorize Trello')),
       ]
 }
 const renderSetup = (state: BoardState): Dom.Node => {
-  const {
-    boards,
-    connectedIds,
-    connectedNames,
-    loading,
-    providerSelected,
-    searchQuery,
-  } = state
+  const { boards, connectedIds, connectedNames, loading, providerSelected, searchQuery } = state
   const showProviderGrid = !providerSelected
-  const rememberedIds = connectedIds.filter((id) =>
-    boards.every((board) => board.id !== id && board.fullId !== id),
-  )
+  const rememberedIds = connectedIds.filter((id) => boards.every((board) => board.id !== id && board.fullId !== id))
   return Dom.div('BoardSetup', [
     Dom.heading(2, 'BoardSetupTitle', 'Connect a board'),
     ...(showProviderGrid
-      ? [
-          Dom.div('BoardProviderGrid', [
-            Dom.button(
-              'board-provider:trello',
-              'Connect Trello',
-              'BoardProviderCard',
-              { ariaLabel: 'Connect Trello' },
-            ),
-          ]),
-        ]
+      ? [Dom.div('BoardProviderGrid', [Dom.button('board-provider:trello', 'Connect Trello', 'BoardProviderCard', { ariaLabel: 'Connect Trello' })])]
       : [
           Dom.div('BoardProviderSetup', [
             Dom.button('board-providers', 'All providers', 'BoardBackButton'),
             Dom.heading(3, 'BoardProviderTitle', 'Connect a Trello board'),
           ]),
           Dom.div('BoardIntro', [
-            Dom.textNode(
-              'Bring your lists and cards into the editor. Add, edit, and move cards here to update them in Trello.',
-            ),
+            Dom.textNode('Bring your lists and cards into the editor. Add, edit, and move cards here to update them in Trello.'),
           ]),
           ...renderConnection(state),
           ...(!searchQuery && rememberedIds.length > 0
@@ -442,11 +316,7 @@ const renderSetup = (state: BoardState): Dom.Node => {
                   Dom.heading(3, 'BoardRememberedTitle', 'Remembered boards'),
                   ...rememberedIds.map((id) => {
                     const name = connectedNames[id] ?? id
-                    return renderBoardTile(
-                      { id, name },
-                      loading,
-                      `Open remembered board ${name}`,
-                    )
+                    return renderBoardTile({ id, name }, loading, `Open remembered board ${name}`)
                   }),
                 ]),
               ]
@@ -475,10 +345,7 @@ const renderBadges = (card: Readonly<TrelloCard>): readonly Dom.Node[] => {
       {
         ariaHidden: true,
         childCount: 0,
-        className: mergeClassNames(
-          'BoardCardBadgeIcon',
-          `BoardCardBadge${icon}Icon`,
-        ),
+        className: mergeClassNames('BoardCardBadgeIcon', `BoardCardBadge${icon}Icon`),
         type: VirtualDomElements.Span,
       },
       ...Dom.textNode(String(count)),
@@ -496,23 +363,10 @@ const renderError = (state: Readonly<BoardState>): Dom.Node | undefined => {
     ...(error.code === 'TRELLO_REAUTHORIZE_REQUIRED'
       ? [
           Dom.button('board-reconnect', 'Reconnect Trello', 'BoardButton'),
-          ...(authorizationUrl
-            ? [
-                Dom.link(
-                  authorizationUrl,
-                  'Continue to Trello',
-                  primaryButtonClass,
-                ),
-              ]
-            : []),
+          ...(authorizationUrl ? [Dom.link(authorizationUrl, 'Continue to Trello', primaryButtonClass)] : []),
         ]
       : []),
-    Dom.button(
-      board ? 'board-retry' : 'board-check-account',
-      'Try again',
-      'BoardButton',
-      { disabled: loading },
-    ),
+    Dom.button(board ? 'board-retry' : 'board-check-account', 'Try again', 'BoardButton', { disabled: loading }),
   ]
   return [
     {
@@ -525,11 +379,7 @@ const renderError = (state: Readonly<BoardState>): Dom.Node | undefined => {
   ]
 }
 
-const renderListActions = (
-  state: Readonly<BoardState>,
-  listId: string,
-  listName: string,
-): Dom.Node => {
+const renderListActions = (state: Readonly<BoardState>, listId: string, listName: string): Dom.Node => {
   const { authorizing, cardDraft, listActionsId, loading } = state
   const expanded = listActionsId === listId
   const disabled = loading || Boolean(authorizing || cardDraft?.saving)
@@ -537,17 +387,12 @@ const renderListActions = (
   return Dom.div(
     'BoardListActions',
     [
-      Dom.button(
-        `list-actions:${listId}`,
-        '…',
-        'BoardButton BoardListActionsButton',
-        {
-          ariaExpanded: expanded,
-          ariaLabel: label,
-          disabled,
-          title: 'List actions',
-        },
-      ),
+      Dom.button(`list-actions:${listId}`, '…', 'BoardButton BoardListActionsButton', {
+        ariaExpanded: expanded,
+        ariaLabel: label,
+        disabled,
+        title: 'List actions',
+      }),
       ...(expanded
         ? [
             [
@@ -569,28 +414,17 @@ const renderListActions = (
   )
 }
 
-const toClassPart = (value: string): string =>
-  value.replaceAll(
-    unsafeClassCharacter,
-    (character) => `_${character.codePointAt(0)!.toString(16)}_`,
-  )
+const toClassPart = (value: string): string => value.replaceAll(unsafeClassCharacter, (character) => `_${character.codePointAt(0)!.toString(16)}_`)
 
 // Hosts may assign fractional view uids, such as 0.25.
-export const getCardHeightClassName = (uid: number, cardId: string): string =>
-  `BoardCardHeight-${toClassPart(String(uid))}-${toClassPart(cardId)}`
+export const getCardHeightClassName = (uid: number, cardId: string): string => `BoardCardHeight-${toClassPart(String(uid))}-${toClassPart(cardId)}`
 
-type CardHeightClass = (
-  card: Readonly<TrelloCard>,
-  titleHeight: number,
-) => string
+type CardHeightClass = (card: Readonly<TrelloCard>, titleHeight: number) => string
 
 const renderCss = (heights: Readonly<ReadonlyMap<string, number>>): string =>
   heights
     .entries()
-    .map(
-      ([className, height]: readonly [string, number]) =>
-        `.${className}{--BoardCardHeight:${height}px;--BoardCardContainment:strict}`,
-    )
+    .map(([className, height]: readonly [string, number]) => `.${className}{--BoardCardHeight:${height}px;--BoardCardContainment:strict}`)
     .toArray()
     .join('\n')
 
@@ -623,21 +457,10 @@ const renderColumns = (
         },
         ...Dom.textNode(list.name),
       ],
-      [
-        boardColumnCountNode,
-        ...Dom.textNode(String(lists.get(list.id)?.cards.length ?? 0)),
-      ],
+      [boardColumnCountNode, ...Dom.textNode(String(lists.get(list.id)?.cards.length ?? 0))],
       renderListActions(state, list.id, list.name),
     ]),
-    ...renderCardList(
-      state,
-      list.id,
-      list.name,
-      lists.get(list.id),
-      listViewportById.get(list.id),
-      activeCardId,
-      cardHeightClass,
-    ),
+    ...renderCardList(state, list.id, list.name, lists.get(list.id), listViewportById.get(list.id), activeCardId, cardHeightClass),
     ...renderComposer(state, list.id, list.name),
   ])
   return [
@@ -662,9 +485,7 @@ const renderToolbar = (state: BoardState): Dom.Node => {
           {
             className: 'BoardBreadcrumbOverview',
             name: 'board-overview',
-            ...(overviewDisabled
-              ? { ariaDisabled: true }
-              : { href: '#', onClick: 'handleClick' }),
+            ...(overviewDisabled ? { ariaDisabled: true } : { href: '#', onClick: 'handleClick' }),
             childCount: 1,
             type: VirtualDomElements.A,
           },
@@ -691,44 +512,21 @@ const renderToolbar = (state: BoardState): Dom.Node => {
           Dom.div(
             'BoardOverflow',
             [
-              Dom.button(
-                'board-options',
-                '…',
-                'BoardButton BoardOptionsButton',
-                {
-                  ariaExpanded: Boolean(optionsOpen),
-                  ariaLabel: 'More board options',
-                  disabled: loading,
-                },
-              ),
+              Dom.button('board-options', '…', 'BoardButton BoardOptionsButton', {
+                ariaExpanded: Boolean(optionsOpen),
+                ariaLabel: 'More board options',
+                disabled: loading,
+              }),
               ...(optionsOpen
                 ? [
                     [
                       boardOverflowMenuNode,
-                      ...Dom.button(
-                        'board-refresh',
-                        'Refresh board',
-                        'BoardButton',
-                        {
-                          disabled: loading || Boolean(cardDraft?.saving),
-                        },
-                      ),
-                      ...Dom.button(
-                        'board-change',
-                        'Connect another board',
-                        'BoardButton',
-                      ),
-                      ...Dom.button(
-                        'board-disconnect',
-                        'Forget board',
-                        'BoardButton',
-                      ),
-                      ...Dom.button(
-                        'board-disconnect-account',
-                        'Disconnect Trello',
-                        'BoardButton',
-                        { disabled: loading },
-                      ),
+                      ...Dom.button('board-refresh', 'Refresh board', 'BoardButton', {
+                        disabled: loading || Boolean(cardDraft?.saving),
+                      }),
+                      ...Dom.button('board-change', 'Connect another board', 'BoardButton'),
+                      ...Dom.button('board-disconnect', 'Forget board', 'BoardButton'),
+                      ...Dom.button('board-disconnect-account', 'Disconnect Trello', 'BoardButton', { disabled: loading }),
                     ],
                   ]
                 : []),
@@ -741,9 +539,7 @@ const renderToolbar = (state: BoardState): Dom.Node => {
   return [
     {
       childCount: children.length,
-      className: board
-        ? 'BoardToolbar'
-        : 'BoardToolbar BoardToolbarWithoutBoard',
+      className: board ? 'BoardToolbar' : 'BoardToolbar BoardToolbarWithoutBoard',
       type: VirtualDomElements.Div,
     },
     ...children.flat(),
@@ -753,15 +549,11 @@ const renderToolbar = (state: BoardState): Dom.Node => {
 const getBoardStyle = (board: TrelloBoard | undefined): string => {
   const color = board?.backgroundColor ?? 'var(--BoardBackground)'
   // The workbench splits inline style declarations at literal semicolons.
-  const image = board?.backgroundImage
-    ? `url("${board.backgroundImage.replace(';', '\\3b ')}")`
-    : (board?.backgroundGradient ?? 'none')
+  const image = board?.backgroundImage ? `url("${board.backgroundImage.replace(';', '\\3b ')}")` : (board?.backgroundGradient ?? 'none')
   return `background-color:${color};background-image:${image}`
 }
 
-const renderCardLabels = (
-  labels: TrelloCard['labels'],
-): readonly Dom.Node[] => {
+const renderCardLabels = (labels: TrelloCard['labels']): readonly Dom.Node[] => {
   if (!labels?.length) return []
   return [
     Dom.div(
@@ -770,10 +562,7 @@ const renderCardLabels = (
         {
           ariaLabel: label.name,
           childCount: 0,
-          className: mergeClassNames(
-            'BoardCardLabel',
-            `BoardCardLabel-${label.color}`,
-          ),
+          className: mergeClassNames('BoardCardLabel', `BoardCardLabel-${label.color}`),
           role: imgRole,
           type: VirtualDomElements.Span,
         },
@@ -783,53 +572,26 @@ const renderCardLabels = (
 }
 
 const renderStatus = (state: BoardState): readonly Dom.Node[] => {
-  const { authorizing, discoveringBoards, loading, loadingStatusDelayed } =
-    state
+  const { authorizing, discoveringBoards, loading, loadingStatusDelayed } = state
   if (!loading && !authorizing) return []
   // Keep the status node in place while it is delayed, so showing it later
   // updates an existing node instead of appending a new last child.
-  if (!authorizing && loadingStatusDelayed)
-    return [[boardStatusPlaceholderNode]]
-  const loadingMessage = discoveringBoards
-    ? 'Loading your Trello boards…'
-    : 'Loading…'
-  return [
-    [
-      boardStatusNode,
-      ...Dom.textNode(
-        authorizing ? 'Waiting for Trello authorization…' : loadingMessage,
-      ),
-    ],
-  ]
+  if (!authorizing && loadingStatusDelayed) return [[boardStatusPlaceholderNode]]
+  const loadingMessage = discoveringBoards ? 'Loading your Trello boards…' : 'Loading…'
+  return [[boardStatusNode, ...Dom.textNode(authorizing ? 'Waiting for Trello authorization…' : loadingMessage)]]
 }
 
 const renderCoverAuthorization = (state: BoardState): readonly Dom.Node[] => {
   const { authorizing, authorizingCovers, board } = state
-  if (!board?.coverConnectionRequired || (authorizing && !authorizingCovers))
-    return []
-  return [
-    Dom.div(
-      'BoardCoverAuthorization',
-      authorizationActions(
-        state,
-        'board-authorize-covers',
-        'Connect Trello images',
-      ),
-    ),
-  ]
+  if (!board?.coverConnectionRequired || (authorizing && !authorizingCovers)) return []
+  return [Dom.div('BoardCoverAuthorization', authorizationActions(state, 'board-authorize-covers', 'Connect Trello images'))]
 }
 
 // Cards are non-focusable options of their list. Focus stays on the list, which
 // points at the active card with aria-activedescendant. An anchor without href
 // is used because, unlike a div, it reflects name as an attribute, which the
 // list's delegated event listeners and focus restoration rely on.
-const renderCard = (
-  card: Readonly<TrelloCard>,
-  heightClass: string,
-  draggable: boolean,
-  dragging: boolean,
-  active: boolean,
-): Dom.Node => {
+const renderCard = (card: Readonly<TrelloCard>, heightClass: string, draggable: boolean, dragging: boolean, active: boolean): Dom.Node => {
   const children: readonly Dom.Node[] = [
     ...(card.coverImage
       ? [
@@ -881,10 +643,7 @@ const renderCardList = (
   cardHeightClass: CardHeightClass,
 ): Dom.Node => {
   const { draggedCardId, editingCardId, loading } = state
-  const toNode = (
-    card: Readonly<TrelloCard>,
-    titleHeight: number | undefined,
-  ): Dom.Node =>
+  const toNode = (card: Readonly<TrelloCard>, titleHeight: number | undefined): Dom.Node =>
     renderCard(
       card,
       titleHeight === undefined ? '' : cardHeightClass(card, titleHeight),
@@ -893,9 +652,7 @@ const renderCardList = (
       activeCardId === card.id,
     )
   const children = list ? renderCardWindow(list, viewport, toNode) : []
-  const activeRendered = children.some(
-    ([node]) => node?.id === activeCardElementId,
-  )
+  const activeRendered = children.some(([node]) => node?.id === activeCardElementId)
   const hasCards = Boolean(list?.cards.length)
   return Dom.div('BoardCardsViewport', [
     [
@@ -918,9 +675,7 @@ const renderCardList = (
       },
       ...children.flat(),
     ],
-    ...(list && canVirtualize(list)
-      ? [[boardCardsResizeProbeNode, ...Dom.div('BoardCardsResizeTarget', [])]]
-      : []),
+    ...(list && canVirtualize(list) ? [[boardCardsResizeProbeNode, ...Dom.div('BoardCardsResizeTarget', [])]] : []),
   ])
 }
 
@@ -940,31 +695,15 @@ export const render = (
     return className
   }
   const errorNode = renderError(state)
-  const setup =
-    board || (loading && (boardId || discoveringBoards))
-      ? []
-      : [renderSetup(state)]
+  const setup = board || (loading && (boardId || discoveringBoards)) ? [] : [renderSetup(state)]
   const children: readonly Dom.Node[] = [
     renderToolbar(state),
     ...(errorNode ? [errorNode] : []),
     ...renderCoverAuthorization(state),
     ...(board
       ? [
-          renderColumns(
-            state,
-            board,
-            lists,
-            listViewportById,
-            activeCardId,
-            cardHeightClass,
-          ),
-          ...(board.lists.length === 0
-            ? [
-                Dom.div('BoardEmpty', [
-                  Dom.textNode('This board has no open lists yet.'),
-                ]),
-              ]
-            : []),
+          renderColumns(state, board, lists, listViewportById, activeCardId, cardHeightClass),
+          ...(board.lists.length === 0 ? [Dom.div('BoardEmpty', [Dom.textNode('This board has no open lists yet.')])] : []),
         ]
       : setup),
     ...renderStatus(state),

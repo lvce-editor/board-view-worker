@@ -1,9 +1,7 @@
 import { build, type BuildOptions } from 'esbuild'
 import { fileURLToPath } from 'node:url'
 
-export const extension = fileURLToPath(
-  new URL('../../board-view-worker/', import.meta.url),
-)
+export const extension = fileURLToPath(new URL('../../board-view-worker/', import.meta.url))
 const workerBuildOptions = {
   bundle: true,
   external: ['electron', 'node:*'],
@@ -25,9 +23,7 @@ export const buildExtension = async (minify: boolean): Promise<void> => {
   })
 }
 
-export const buildStandaloneBoardWorker = async (
-  outfile: string,
-): Promise<void> => {
+export const buildStandaloneBoardWorker = async (outfile: string): Promise<void> => {
   await build({
     ...workerBuildOptions,
     entryPoints: [`${extension}/src/standaloneBoardWorkerMain.ts`],

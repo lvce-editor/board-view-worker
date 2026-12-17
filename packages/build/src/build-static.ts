@@ -35,10 +35,7 @@ const readJson = async <T>(file: string): Promise<T> => {
   return JSON.parse(content) as T
 }
 
-const assertBoardExtensionEntry = (
-  entries: readonly Record<string, unknown>[],
-  file: string,
-): Record<string, unknown> => {
+const assertBoardExtensionEntry = (entries: readonly Record<string, unknown>[], file: string): Record<string, unknown> => {
   const entry = entries.find((entry) => entry.id === extensionId)
   if (!entry) {
     throw new Error(`Expected ${file} to include ${extensionId}`)
@@ -46,56 +43,32 @@ const assertBoardExtensionEntry = (
   return entry
 }
 
-const assertStaticBoardExtension = async (
-  commitHash: string,
-): Promise<void> => {
+const assertStaticBoardExtension = async (commitHash: string): Promise<void> => {
   const commitDir = path.join(root, 'dist', commitHash)
   const extensionDir = path.join(commitDir, 'extensions', extensionId)
   const extensionJsonPath = path.join(extensionDir, 'extension.json')
   const extensionsJsonPath = path.join(commitDir, 'config', 'extensions.json')
-  const webExtensionsJsonPath = path.join(
-    commitDir,
-    'config',
-    'webExtensions.json',
-  )
+  const webExtensionsJsonPath = path.join(commitDir, 'config', 'webExtensions.json')
 
   await assertFileExists(extensionJsonPath)
 
-  const extensionJson =
-    await readJson<Record<string, unknown>>(extensionJsonPath)
+  const extensionJson = await readJson<Record<string, unknown>>(extensionJsonPath)
   if (typeof extensionJson.browser !== 'string' || !extensionJson.browser) {
     throw new Error(`Expected ${extensionJsonPath} to define a browser entry`)
   }
   await assertFileExists(path.join(extensionDir, extensionJson.browser))
 
-  const extensionsJson =
-    await readJson<readonly Record<string, unknown>[]>(extensionsJsonPath)
-  const extensionEntry = assertBoardExtensionEntry(
-    extensionsJson,
-    extensionsJsonPath,
-  )
+  const extensionsJson = await readJson<readonly Record<string, unknown>[]>(extensionsJsonPath)
+  const extensionEntry = assertBoardExtensionEntry(extensionsJson, extensionsJsonPath)
   const expectedPathSuffix = `/${commitHash}/extensions/${extensionId}`
-  if (
-    typeof extensionEntry.path !== 'string' ||
-    !extensionEntry.path.endsWith(expectedPathSuffix)
-  ) {
-    throw new Error(
-      `Expected ${extensionsJsonPath} path for ${extensionId} to end with ${expectedPathSuffix}, got ${extensionEntry.path}`,
-    )
+  if (typeof extensionEntry.path !== 'string' || !extensionEntry.path.endsWith(expectedPathSuffix)) {
+    throw new Error(`Expected ${extensionsJsonPath} path for ${extensionId} to end with ${expectedPathSuffix}, got ${extensionEntry.path}`)
   }
 
-  const webExtensionsJson = await readJson<readonly Record<string, unknown>[]>(
-    webExtensionsJsonPath,
-  )
+  const webExtensionsJson = await readJson<readonly Record<string, unknown>[]>(webExtensionsJsonPath)
   assertBoardExtensionEntry(webExtensionsJson, webExtensionsJsonPath)
 
-  const workerPath = path.join(
-    commitDir,
-    'packages',
-    'extension-management-worker',
-    'dist',
-    'extensionManagementWorkerMain.js',
-  )
+  const workerPath = path.join(commitDir, 'packages', 'extension-management-worker', 'dist', 'extensionManagementWorkerMain.js')
   const worker = await readFile(workerPath, 'utf8')
   const requiredRuntimeContext = [
     `return typeof assetDir !== 'string' || assetDir.length === 0;`,
@@ -104,9 +77,7 @@ const assertStaticBoardExtension = async (
     `platform: Web`,
   ]
   if (requiredRuntimeContext.some((snippet) => !worker.includes(snippet))) {
-    throw new Error(
-      `Expected ${workerPath} to include static web runtime context resolution`,
-    )
+    throw new Error(`Expected ${workerPath} to include static web runtime context resolution`)
   }
 }
 
@@ -125,13 +96,7 @@ const { commitHash } = await exportStatic({
   root,
 })
 
-const staticExtensionDir = path.join(
-  root,
-  'dist',
-  commitHash,
-  'extensions',
-  extensionId,
-)
+const staticExtensionDir = path.join(root, 'dist', commitHash, 'extensions', extensionId)
 await cp(path.join(root, '.tmp', 'package'), staticExtensionDir, {
   recursive: true,
   force: true,
@@ -139,8 +104,7 @@ await cp(path.join(root, '.tmp', 'package'), staticExtensionDir, {
 
 const html = await readFile(path.join(root, 'dist', 'index.html'), 'utf8')
 // Select the board before view activation; the host otherwise restores Explorer.
-const configPattern =
-  /(<script id="Config" type="application\/json">)([\s\S]*?)(<\/script>)/
+const configPattern = /(<script id="Config" type="application\/json">)([\s\S]*?)(<\/script>)/
 const configMatch = configPattern.exec(html)
 if (!configMatch) {
   throw new Error('Expected static HTML to contain the runtime Config script')
@@ -148,36 +112,22 @@ if (!configMatch) {
 const config = JSON.parse(configMatch[2])
 if (
   !Array.isArray(config.preloadWorkers) ||
-  config.preloadWorkers.some((worker: string) =>
-    ['editorWorker', 'fileSystemWorker', 'syntaxHighlightingWorker'].includes(
-      worker,
-    ),
-  )
+  config.preloadWorkers.some((worker: string) => ['editorWorker', 'fileSystemWorker', 'syntaxHighlightingWorker'].includes(worker))
 ) {
   throw new Error('Expected the application page preload configuration')
 }
-config.preloadWorkers = config.preloadWorkers.filter(
-  (worker: string) =>
-    worker !== 'statusBarWorker' && worker !== 'iconThemeWorker',
-)
+config.preloadWorkers = config.preloadWorkers.filter((worker: string) => worker !== 'statusBarWorker' && worker !== 'iconThemeWorker')
 config.initialLayout = {
   ...config.initialLayout,
   sideBarView: 'chat2.views.board',
   sideBarVisible: true,
 }
 const startupFile = 'board-startup.js'
-await cp(
-  new URL(`./${startupFile}`, import.meta.url),
-  path.join(root, 'dist', commitHash, startupFile),
-)
+await cp(new URL(`./${startupFile}`, import.meta.url), path.join(root, 'dist', commitHash, startupFile))
 
 const boardHtml = html
   .replace('<html ', '<html data-board-starting ')
-  .replace(
-    configPattern,
-    (_, start: string, _content: string, end: string) =>
-      `${start}\n${JSON.stringify(config, null, 2)}\n${end}`,
-  )
+  .replace(configPattern, (_, start: string, _content: string, end: string) => `${start}\n${JSON.stringify(config, null, 2)}\n${end}`)
   .replace(
     '</head>',
     `  <style>
@@ -200,17 +150,10 @@ for (const route of ['boards', 'board']) {
 }
 
 // The editor's installed Board extension leaves this command to Chat.
-await buildStandaloneBoardWorker(
-  join(staticExtensionDir, 'dist', 'boardWorkerMain.js'),
-)
+await buildStandaloneBoardWorker(join(staticExtensionDir, 'dist', 'boardWorkerMain.js'))
 const extensionManifestFile = join(staticExtensionDir, 'extension.json')
-const extensionManifest = await readJson<BoardExtensionManifest>(
-  extensionManifestFile,
-)
-await writeFile(
-  extensionManifestFile,
-  JSON.stringify(addIdeCommand(extensionManifest), null, 2) + '\n',
-)
+const extensionManifest = await readJson<BoardExtensionManifest>(extensionManifestFile)
+await writeFile(extensionManifestFile, JSON.stringify(addIdeCommand(extensionManifest), null, 2) + '\n')
 
 await assertStaticBoardExtension(commitHash)
 
@@ -223,23 +166,13 @@ const boardKeybindings = [
 // The standalone workbench must never activate a bundled chat extension.
 for (const manifest of ['extensions.json', 'webExtensions.json']) {
   const file = path.join(root, 'dist', commitHash, 'config', manifest)
-  const entries =
-    await readJson<
-      readonly (BoardExtensionManifest & { readonly id: string })[]
-    >(file)
+  const entries = await readJson<readonly (BoardExtensionManifest & { readonly id: string })[]>(file)
   await writeFile(
     file,
     JSON.stringify(
       entries
-        .filter(
-          (entry) =>
-            entry.id !== 'builtin.chat-view-2' && entry.id !== 'builtin.chat',
-        )
-        .map((entry) =>
-          entry.id === extensionId
-            ? { ...addIdeCommand(entry), keybindings: boardKeybindings }
-            : entry,
-        ),
+        .filter((entry) => entry.id !== 'builtin.chat-view-2' && entry.id !== 'builtin.chat')
+        .map((entry) => (entry.id === extensionId ? { ...addIdeCommand(entry), keybindings: boardKeybindings } : entry)),
       null,
       2,
     ) + '\n',

@@ -1,8 +1,4 @@
-import {
-  text,
-  VirtualDomElements,
-  type VirtualDomNode,
-} from '@lvce-editor/virtual-dom-worker'
+import { text, VirtualDomElements, type VirtualDomNode } from '@lvce-editor/virtual-dom-worker'
 import * as EventHandlers from '../EventHandlers/EventHandlers.ts'
 
 export type Node = readonly VirtualDomNode[]
@@ -44,12 +40,7 @@ export const div = (
   ]
 }
 
-export const link = (
-  href: string,
-  label: string,
-  className: string,
-  prefix: readonly Node[] = [],
-): Node => {
+export const link = (href: string, label: string, className: string, prefix: readonly Node[] = []): Node => {
   return [
     {
       childCount: prefix.length + 1,
@@ -102,11 +93,7 @@ export const button = (
   ]
 }
 
-export const form = (
-  name: string,
-  className: string,
-  children: readonly Node[],
-): Node => {
+export const form = (name: string, className: string, children: readonly Node[]): Node => {
   return [
     {
       childCount: children.length,

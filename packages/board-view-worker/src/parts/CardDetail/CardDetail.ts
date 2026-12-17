@@ -2,20 +2,11 @@ import type { ViewEvent } from '@lvce-editor/api'
 import { VirtualDomElements } from '@lvce-editor/virtual-dom-worker'
 import type { CardAttachment, CardDetails } from '../BoardView/CardDetails.ts'
 import type { TrelloCard } from '../BoardView/Trello.ts'
-import type {
-  CardDetailAction,
-  CardDetailFocus,
-  CardDetailSelection,
-  ConnectCardDetail,
-} from './CardDetailProtocol.ts'
+import type { CardDetailAction, CardDetailFocus, CardDetailSelection, ConnectCardDetail } from './CardDetailProtocol.ts'
 import { isImageAttachmentFile } from '../BoardView/AttachmentFiles.ts'
 import { TrelloError } from '../BoardView/TrelloError.ts'
 import { maxTrelloTextLength } from '../BoardView/TrelloLimits.ts'
-import {
-  renderCardDialog,
-  type CardDetailState,
-  type ImagePreview,
-} from './RenderCardDetail.ts'
+import { renderCardDialog, type CardDetailState, type ImagePreview } from './RenderCardDetail.ts'
 
 const markdownImageAltCharacters = /[[\]\\\r\n]/gu
 
@@ -24,13 +15,8 @@ interface TextSelection {
   readonly start: number
 }
 
-const attachmentMarkdown = (
-  attachment: CardAttachment,
-  image: boolean,
-): string => {
-  const label =
-    attachment.name.replaceAll(markdownImageAltCharacters, '') ||
-    (image ? 'Image' : 'Attachment')
+const attachmentMarkdown = (attachment: CardAttachment, image: boolean): string => {
+  const label = attachment.name.replaceAll(markdownImageAltCharacters, '') || (image ? 'Image' : 'Attachment')
   const url = attachment.url.replaceAll('(', '%28').replaceAll(')', '%29')
   return image ? `![${label}](${url})` : `[${label}](${url})`
 }
@@ -69,11 +55,7 @@ const diffText = (before: string, after: string, caret: number): TextEdit => {
   let prefix = 0
   while (prefix < shortest && before[prefix] === after[prefix]) prefix++
   let suffix = 0
-  while (
-    suffix < shortest &&
-    before[before.length - 1 - suffix] === after[after.length - 1 - suffix]
-  )
-    suffix++
+  while (suffix < shortest && before[before.length - 1 - suffix] === after[after.length - 1 - suffix]) suffix++
   const lowest = shortest - suffix
   if (lowest > prefix) {
     return {
@@ -92,12 +74,7 @@ const diffText = (before: string, after: string, caret: number): TextEdit => {
 
 // Map a selection captured in `before` onto `after`, which differs by a single
 // contiguous edit (one input event while an upload was running).
-export const mapTextSelection = (
-  before: string,
-  after: string,
-  selection: TextSelection,
-  caret = selection.end,
-): TextSelection => {
+export const mapTextSelection = (before: string, after: string, selection: TextSelection, caret = selection.end): TextSelection => {
   if (before === after) return selection
   const edit = diffText(before, after, caret)
   const { end, start } = selection
@@ -143,9 +120,7 @@ const insertAtAnchor = (
     if (offset >= selection.end) return offset + delta
     return insert.selection.start
   }
-  const nextCaret = caret
-    ? { end: mapCaret(caret.end), start: mapCaret(caret.start) }
-    : insert.selection
+  const nextCaret = caret ? { end: mapCaret(caret.end), start: mapCaret(caret.start) } : insert.selection
   return {
     caret: caret && nextCaret,
     field: anchor.field,
@@ -155,18 +130,11 @@ const insertAtAnchor = (
   }
 }
 
-const createUploadPlaceholder = (): string =>
-  `<image-upload id="${crypto.randomUUID()}">`
+const createUploadPlaceholder = (): string => `<image-upload id="${crypto.randomUUID()}">`
 
 // Replace [start, end) of the anchor draft. Typing the user already made keeps
 // its place; without it the caret goes to `restoreAt`.
-const spliceAnchor = (
-  anchor: Readonly<UploadAnchor>,
-  start: number,
-  end: number,
-  replacement: string,
-  restoreAt: number,
-): TextSelection => {
+const spliceAnchor = (anchor: Readonly<UploadAnchor>, start: number, end: number, replacement: string, restoreAt: number): TextSelection => {
   const { caret, selection, text } = anchor
   const delta = replacement.length - (end - start)
   const mapOffset = (offset: number): number => {
@@ -190,10 +158,7 @@ const spliceAnchor = (
 }
 
 // Put a placeholder at the pasted position so it shows before the upload ends.
-const insertPlaceholder = (
-  anchor: Readonly<UploadAnchor>,
-  placeholder: string,
-): TextSelection => {
+const insertPlaceholder = (anchor: Readonly<UploadAnchor>, placeholder: string): TextSelection => {
   const { end, start } = anchor.selection
   const restoreAt = start + placeholder.length
   const restore = spliceAnchor(anchor, start, end, placeholder, restoreAt)
@@ -219,8 +184,7 @@ const settlePlaceholder = (
   const start = anchor.text.indexOf(placeholder)
   if (start === -1) return undefined
   const end = start + placeholder.length
-  if (markdown === undefined)
-    return spliceAnchor(anchor, start, end, replaced, start + replaced.length)
+  if (markdown === undefined) return spliceAnchor(anchor, start, end, replaced, start + replaced.length)
   const before = anchor.text.slice(0, start)
   const after = anchor.text.slice(end)
   const prefix = before && !before.endsWith('\n\n') ? '\n\n' : ''
@@ -252,39 +216,16 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     const previousCaret = (caret ?? selection).end
     const { insertEnd } = diffText(uploadAnchor.text, text, previousCaret)
     uploadAnchor.caret = { end: insertEnd, start: insertEnd }
-    uploadAnchor.selection = mapTextSelection(
-      uploadAnchor.text,
-      text,
-      selection,
-      previousCaret,
-    )
+    uploadAnchor.selection = mapTextSelection(uploadAnchor.text, text, selection, previousCaret)
     uploadAnchor.text = text
   }
   const notify = (): void => {
     if (disposed || publishedState === state) return
     publishedState = state
-    const {
-      cardAction,
-      commentDraft,
-      detailsLoading,
-      editDescription,
-      editError,
-      editingTitle,
-      imagePreview,
-      postingComment,
-      savingCard,
-    } = state
+    const { cardAction, commentDraft, detailsLoading, editDescription, editError, editingTitle, imagePreview, postingComment, savingCard } = state
     host.publish({
       busy: Boolean(
-        cardAction ||
-        commentDraft ||
-        detailsLoading ||
-        editDescription ||
-        editError ||
-        editingTitle ||
-        imagePreview ||
-        postingComment ||
-        savingCard,
+        cardAction || commentDraft || detailsLoading || editDescription || editError || editingTitle || imagePreview || postingComment || savingCard,
       ),
       dialog: renderCardDialog(state, Date.now()),
       focus,
@@ -295,13 +236,9 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     pendingSelection = undefined
   }
   // Mirror the anchor draft into state and move the caret to `restore`.
-  const syncAnchorDraft = (
-    anchor: Readonly<UploadAnchor>,
-    restore: TextSelection,
-  ): void => {
+  const syncAnchorDraft = (anchor: Readonly<UploadAnchor>, restore: TextSelection): void => {
     const { editDescription } = state
-    if (editDescription || anchor.field === 'commentDraft')
-      pendingSelection = { name: textAreaNames[anchor.field], ...restore }
+    if (editDescription || anchor.field === 'commentDraft') pendingSelection = { name: textAreaNames[anchor.field], ...restore }
     state = {
       ...state,
       ...(anchor.field === 'commentDraft' && {
@@ -332,28 +269,16 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     notify()
   }
   // Insert an uploaded link at the pasted position, keeping typed text in place.
-  const insertUploadedLink = (
-    anchor: Readonly<UploadAnchor>,
-    attachment: CardAttachment,
-    image: boolean,
-  ): void => {
+  const insertUploadedLink = (anchor: Readonly<UploadAnchor>, attachment: CardAttachment, image: boolean): void => {
     // Keep the pasted position when the user kept typing during the upload.
     moveUploadAnchor(anchor.field, state[anchor.field] || '')
-    const { caret, restoreCaret, selection, text } = insertAtAnchor(
-      anchor,
-      attachment,
-      image,
-    )
+    const { caret, restoreCaret, selection, text } = insertAtAnchor(anchor, attachment, image)
     Object.assign(anchor, { caret, selection, text })
     const { editDescription } = state
-    if (editDescription || anchor.field === 'commentDraft')
-      pendingSelection = { name: textAreaNames[anchor.field], ...restoreCaret }
+    if (editDescription || anchor.field === 'commentDraft') pendingSelection = { name: textAreaNames[anchor.field], ...restoreCaret }
   }
   // Show placeholders at the pasted position before the upload starts.
-  const showPlaceholders = (
-    anchor: Readonly<UploadAnchor> | undefined,
-    count: number,
-  ): readonly PendingPlaceholder[] => {
+  const showPlaceholders = (anchor: Readonly<UploadAnchor> | undefined, count: number): readonly PendingPlaceholder[] => {
     if (!anchor || count === 0) return []
     const pending: PendingPlaceholder[] = []
     let restore: TextSelection | undefined
@@ -378,13 +303,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     image: boolean,
   ): void => {
     if (placeholder === undefined) insertUploadedLink(anchor, attachment, image)
-    else
-      settleUploadPlaceholder(
-        card,
-        anchor,
-        placeholder,
-        attachmentMarkdown(attachment, image),
-      )
+    else settleUploadPlaceholder(card, anchor, placeholder, attachmentMarkdown(attachment, image))
   }
   const readOptimisticImageUpload = async (): Promise<void> => {
     try {
@@ -396,12 +315,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
   }
   const prepareDescription = async (
     text: string,
-  ): Promise<
-    Pick<
-      CardDetailState,
-      'descriptionError' | 'renderedDescription' | 'renderedDescriptionText'
-    >
-  > => {
+  ): Promise<Pick<CardDetailState, 'descriptionError' | 'renderedDescription' | 'renderedDescriptionText'>> => {
     if (!text) return {}
     try {
       const markdown = await host.renderDescriptionMarkdown(text)
@@ -414,12 +328,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     }
   }
   const renderDescription = async (text: string): Promise<void> => {
-    const {
-      editDescription,
-      editingCard,
-      renderedDescription,
-      renderedDescriptionText,
-    } = state
+    const { editDescription, editingCard, renderedDescription, renderedDescriptionText } = state
     if (!text || !editingCard || editDescription || disposed) return
     if (renderedDescriptionText === text && renderedDescription) return
     const key = `${editingCard.id}\0${text}`
@@ -436,20 +345,10 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     }
     notify()
     const preview = await prepareDescription(text)
-    const {
-      editDesc: currentEditDesc,
-      editDescription: isEditingDescription,
-      editingCard: currentEditingCard,
-    } = state
+    const { editDesc: currentEditDesc, editDescription: isEditingDescription, editingCard: currentEditingCard } = state
     if (requestGeneration !== descriptionGeneration) return
     pendingDescriptionKey = undefined
-    if (
-      disposed ||
-      isEditingDescription ||
-      currentEditDesc !== text ||
-      currentEditingCard?.id !== cardId
-    )
-      return
+    if (disposed || isEditingDescription || currentEditDesc !== text || currentEditingCard?.id !== cardId) return
     state = { ...state, ...preview, descriptionRendering: false }
     notify()
   }
@@ -457,24 +356,16 @@ export const createCardDetail: ConnectCardDetail = (host) => {
   // it; render it again so the preview does not stay on the outdated text.
   const refreshDescriptionPreview = (cardId: string): void => {
     const { editDesc, editDescription, editingCard } = state
-    if (!editDescription && editDesc && editingCard?.id === cardId)
-      void renderDescription(editDesc)
+    if (!editDescription && editDesc && editingCard?.id === cardId) void renderDescription(editDesc)
   }
-  const persistCard = async (
-    card: TrelloCard,
-    name: string,
-    desc: string,
-  ): Promise<boolean> => {
+  const persistCard = async (card: TrelloCard, name: string, desc: string): Promise<boolean> => {
     state = { ...state, editError: undefined, savingCard: true }
     notify()
     try {
       const updated = await host.updateCard(name, desc)
       if (disposed) return false
       const { details } = state
-      const attachmentCount = Math.max(
-        updated.attachmentCount ?? 0,
-        details?.attachments.length ?? 0,
-      )
+      const attachmentCount = Math.max(updated.attachmentCount ?? 0, details?.attachments.length ?? 0)
       const changes = { ...updated, attachmentCount }
       const updatedCard = { ...card, ...changes }
       host.applyChange(changes)
@@ -490,10 +381,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       if (disposed) return false
       state = {
         ...state,
-        editError:
-          error instanceof TrelloError
-            ? error.details.message
-            : 'Unable to save this card. Check your connection and try again.',
+        editError: error instanceof TrelloError ? error.details.message : 'Unable to save this card. Check your connection and try again.',
         savingCard: false,
       }
       notify()
@@ -506,23 +394,11 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       else if (cardSave && !(await cardSave)) return false
       if (disposed) return false
     }
-    const {
-      details,
-      detailsError,
-      detailsLoading,
-      editDesc = '',
-      editingCard,
-      editName,
-      postingComment,
-    } = state
+    const { details, detailsError, detailsLoading, editDesc = '', editingCard, editName, postingComment } = state
     if (!editingCard || detailsError || detailsLoading) return true
     if (postingComment) return false
     const name = editName?.trim() || editingCard.name
-    if (
-      name === editingCard.name &&
-      editDesc === (details?.desc ?? editingCard.desc ?? '')
-    )
-      return true
+    if (name === editingCard.name && editDesc === (details?.desc ?? editingCard.desc ?? '')) return true
     const save = persistCard(editingCard, name, editDesc)
     cardSave = save
     try {
@@ -559,21 +435,8 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     perform: (card: TrelloCard) => Promise<void>,
     movingToListId?: string,
   ): Promise<void> => {
-    const {
-      cardAction,
-      detailsLoading,
-      editingCard,
-      postingComment,
-      savingCard,
-    } = state
-    if (
-      !editingCard ||
-      cardAction ||
-      detailsLoading ||
-      postingComment ||
-      savingCard
-    )
-      return
+    const { cardAction, detailsLoading, editingCard, postingComment, savingCard } = state
+    if (!editingCard || cardAction || detailsLoading || postingComment || savingCard) return
     state = {
       ...state,
       cardAction: action,
@@ -588,26 +451,20 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     } catch (error) {
       if (!disposed) {
         const failureMessage = {
-          archive:
-            'Unable to archive this card. Refresh the board to check its status before trying again.',
+          archive: 'Unable to archive this card. Refresh the board to check its status before trying again.',
           copy: 'Unable to copy the card link.',
           move: 'Unable to move this card. Refresh the board to check its list before trying again.',
-          upload:
-            'Unable to confirm the image upload. Reopen the card to check its attachments before retrying.',
+          upload: 'Unable to confirm the image upload. Reopen the card to check its attachments before retrying.',
         }
         state = {
           ...state,
-          cardActionError:
-            error instanceof TrelloError
-              ? error.details.message
-              : failureMessage[action],
+          cardActionError: error instanceof TrelloError ? error.details.message : failureMessage[action],
         }
       }
     } finally {
       if (!disposed) {
         state = { ...state, cardAction: undefined, movingToListId: undefined }
-        if (action !== 'upload')
-          focus = { ...focus, focusCardActions: !focus.focusCardActions }
+        if (action !== 'upload') focus = { ...focus, focusCardActions: !focus.focusCardActions }
         notify()
       }
     }
@@ -642,19 +499,8 @@ export const createCardDetail: ConnectCardDetail = (host) => {
           const image = isImageAttachmentFile(file)
           const { details, editDescription, editingCard } = state
           if (disposed || !details || editingCard?.id !== card.id) return
-          const attachmentCount =
-            Math.max(
-              editingCard.attachmentCount ?? 0,
-              details.attachments.length,
-            ) + 1
-          if (anchor)
-            placeUploadedLink(
-              card,
-              anchor,
-              unsettled[0]?.placeholder,
-              attachment,
-              image,
-            )
+          const attachmentCount = Math.max(editingCard.attachmentCount ?? 0, details.attachments.length) + 1
+          if (anchor) placeUploadedLink(card, anchor, unsettled[0]?.placeholder, attachment, image)
           unsettled.shift()
           const draft = anchor?.text ?? ''
           host.applyChange({ attachmentCount })
@@ -680,15 +526,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
         }
       } finally {
         // A failed, skipped or abandoned upload must not leave its placeholder.
-        if (anchor)
-          for (const { placeholder, replaced } of unsettled)
-            settleUploadPlaceholder(
-              card,
-              anchor,
-              placeholder,
-              undefined,
-              replaced,
-            )
+        if (anchor) for (const { placeholder, replaced } of unsettled) settleUploadPlaceholder(card, anchor, placeholder, undefined, replaced)
         if (anchor?.field === 'editDesc') refreshDescriptionPreview(card.id)
       }
     })
@@ -703,8 +541,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
   const copyCardLink = (): Promise<void> =>
     runCardAction('copy', async () => {
       await host.copyCardLink()
-      if (!disposed)
-        state = { ...state, cardActionMessage: 'Card link copied.' }
+      if (!disposed) state = { ...state, cardActionMessage: 'Card link copied.' }
     })
   const changeCardPlacement = (listId?: string): Promise<void> =>
     runCardAction(
@@ -717,26 +554,18 @@ export const createCardDetail: ConnectCardDetail = (host) => {
         const { editingCard } = state
         if (disposed || !editingCard) return
         host.applyChange(listId ? { idList: listId } : null)
-        if (listId)
-          state = { ...state, editingCard: { ...editingCard, idList: listId } }
+        if (listId) state = { ...state, editingCard: { ...editingCard, idList: listId } }
         else host.close(true)
       },
       listId,
     )
   const moveCardToList = async (listId: string): Promise<void> => {
     const { editingCard, lists } = state
-    if (
-      listId !== editingCard?.idList &&
-      lists.some(({ id }) => id === listId)
-    ) {
+    if (listId !== editingCard?.idList && lists.some(({ id }) => id === listId)) {
       await changeCardPlacement(listId)
     }
   }
-  const showDetails = (
-    details: CardDetails,
-    loading: boolean,
-    preview?: Awaited<ReturnType<typeof prepareDescription>>,
-  ): void => {
+  const showDetails = (details: CardDetails, loading: boolean, preview?: Awaited<ReturnType<typeof prepareDescription>>): void => {
     const { details: previousDetails, editDesc, editDescription } = state
     const firstDetails = !previousDetails
     // A refresh while editing must not replace the user's unsaved draft.
@@ -767,28 +596,9 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     }
   }
   const postComment = async (): Promise<void> => {
-    const {
-      cardAction,
-      commentDraft,
-      details,
-      detailsError,
-      detailsLoading,
-      editingCard,
-      postingComment,
-      savingCard,
-    } = state
+    const { cardAction, commentDraft, details, detailsError, detailsLoading, editingCard, postingComment, savingCard } = state
     const text = commentDraft?.trim()
-    if (
-      !text ||
-      cardAction ||
-      !editingCard ||
-      !details ||
-      detailsError ||
-      detailsLoading ||
-      postingComment ||
-      savingCard
-    )
-      return
+    if (!text || cardAction || !editingCard || !details || detailsError || detailsLoading || postingComment || savingCard) return
 
     if (text.length > maxTrelloTextLength) {
       // Keep the draft so the user can shorten it; nothing is sent.
@@ -819,10 +629,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       if (disposed) return
       state = {
         ...state,
-        commentError:
-          error instanceof TrelloError
-            ? error.details.message
-            : 'Unable to confirm the comment. Check the activity before retrying.',
+        commentError: error instanceof TrelloError ? error.details.message : 'Unable to confirm the comment. Check the activity before retrying.',
         postingComment: false,
       }
     }
@@ -830,21 +637,8 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     notify()
   }
   const loadCardDetails = async (): Promise<void> => {
-    const {
-      cardAction,
-      detailsLoading,
-      editingCard,
-      postingComment,
-      savingCard,
-    } = state
-    if (
-      !editingCard ||
-      savingCard ||
-      detailsLoading ||
-      postingComment ||
-      cardAction
-    )
-      return
+    const { cardAction, detailsLoading, editingCard, postingComment, savingCard } = state
+    if (!editingCard || savingCard || detailsLoading || postingComment || cardAction) return
     state = { ...state, detailsError: undefined, detailsLoading: true }
     try {
       const details = await host.loadCard()
@@ -852,9 +646,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       if (!details) throw new Error('Card details request failed')
       // Keep the existing staged opening on a cold load.
       const { details: previousDetails } = state
-      const preview = previousDetails
-        ? undefined
-        : await prepareDescription(details.desc)
+      const preview = previousDetails ? undefined : await prepareDescription(details.desc)
       if (!disposed) showDetails(details, false, preview)
     } catch {
       if (disposed) return
@@ -862,9 +654,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       if (!details) focus = { ...focus, focusEditor: !focus.focusEditor }
       state = {
         ...state,
-        detailsError: details
-          ? 'Unable to refresh card details. Try again.'
-          : 'Unable to load card details. Try again.',
+        detailsError: details ? 'Unable to refresh card details. Try again.' : 'Unable to load card details. Try again.',
         detailsLoading: false,
       }
       notify()
@@ -889,8 +679,8 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       return true
     }
     if (name === 'board-description-retry') {
-      const { editDesc } = state
-      void renderDescription(editDesc || '')
+      const { editDesc = '' } = state
+      void renderDescription(editDesc)
       return true
     }
     return false
@@ -935,11 +725,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     focus = { ...focus, focusImagePreview: !focus.focusImagePreview }
     state = { ...state, imagePreview: undefined }
   }
-  const openImagePreview = (
-    name: string,
-    src: string,
-    trigger: string,
-  ): ImagePreview => {
+  const openImagePreview = (name: string, src: string, trigger: string): ImagePreview => {
     const imagePreview = { name, src, trigger }
     imagePreviewFocus = 'board-image-preview-close'
     focus = { ...focus, focusImagePreview: !focus.focusImagePreview }
@@ -952,11 +738,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       const index = Number(trigger.slice('board-attachment-image:'.length))
       const attachment = details?.attachments[index]
       if (!attachment?.preview) return true
-      const preview = openImagePreview(
-        attachment.name,
-        attachment.preview.src,
-        trigger,
-      )
+      const preview = openImagePreview(attachment.name, attachment.preview.src, trigger)
       if (attachment.previewUrl !== attachment.url) {
         void host
           .loadAttachmentImage(attachment.url)
@@ -975,25 +757,14 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     if (!trigger?.startsWith('board-description-image:')) return false
     const index = Number(trigger.slice('board-description-image:'.length))
     const image = renderedDescription?.[index]
-    if (
-      image?.type === VirtualDomElements.Img &&
-      typeof image.src === 'string'
-    ) {
-      const name =
-        typeof image.alt === 'string' && image.alt
-          ? image.alt
-          : 'Description image'
+    if (image?.type === VirtualDomElements.Img && typeof image.src === 'string') {
+      const name = typeof image.alt === 'string' && image.alt ? image.alt : 'Description image'
       openImagePreview(name, image.src, trigger)
     }
     return true
   }
   const handleClick = (name: string | undefined): void => {
-    if (
-      handleCardActionClick(name) ||
-      handleDescriptionClick(name) ||
-      handleImageClick(name)
-    )
-      return
+    if (handleCardActionClick(name) || handleDescriptionClick(name) || handleImageClick(name)) return
     switch (name) {
       case 'board-card-cancel':
         void dismissEditor()
@@ -1051,11 +822,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     if (type === 'submit' && name === 'board-post-comment') void postComment()
     if (type === 'click') handleClick(name)
   }
-  const open = ({
-    card,
-    focus: initialFocus,
-    lists,
-  }: Extract<CardDetailAction, { readonly type: 'open' }>): void => {
+  const open = ({ card, focus: initialFocus, lists }: Extract<CardDetailAction, { readonly type: 'open' }>): void => {
     focus = initialFocus
     state = {
       editDesc: card.desc || '',
@@ -1066,22 +833,12 @@ export const createCardDetail: ConnectCardDetail = (host) => {
     void readOptimisticImageUpload()
     void loadCardDetails()
   }
-  const refresh = ({
-    card,
-    descriptionChanged,
-    lists,
-  }: Extract<CardDetailAction, { readonly type: 'refresh' }>): void => {
+  const refresh = ({ card, descriptionChanged, lists }: Extract<CardDetailAction, { readonly type: 'refresh' }>): void => {
     const { details } = state
     state = { ...state, editingCard: card, editName: card.name, lists }
-    if (details && descriptionChanged)
-      showDetails({ ...details, desc: card.desc }, false)
+    if (details && descriptionChanged) showDetails({ ...details, desc: card.desc }, false)
   }
-  const handleKey = ({
-    ctrlKey,
-    isComposing,
-    key,
-    targetName,
-  }: Extract<CardDetailAction, { readonly type: 'key' }>): void => {
+  const handleKey = ({ ctrlKey, isComposing, key, targetName }: Extract<CardDetailAction, { readonly type: 'key' }>): void => {
     const { cardActionPanel, editDescription, imagePreview } = state
     if (imagePreview) {
       if (key === 'Escape') closeImagePreview()
@@ -1092,11 +849,7 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       else void dismissEditor()
     }
     if (key !== 'Enter' || isComposing === true) return
-    if (
-      ctrlKey === true &&
-      targetName === 'edit-card-desc' &&
-      editDescription
-    ) {
+    if (ctrlKey === true && targetName === 'edit-card-desc' && editDescription) {
       handleDescriptionClick('board-description-edit')
     } else if (ctrlKey === true && targetName === 'board-comment-text') {
       void postComment()
@@ -1111,17 +864,11 @@ export const createCardDetail: ConnectCardDetail = (host) => {
       notify()
     }
   }
-  const handlePaste = ({
-    files,
-    selectionEnd,
-    selectionStart,
-    targetName,
-  }: Extract<CardDetailAction, { readonly type: 'paste' }>): void => {
+  const handlePaste = ({ files, selectionEnd, selectionStart, targetName }: Extract<CardDetailAction, { readonly type: 'paste' }>): void => {
     const { editDescription } = state
     let field: ImageDraftField | undefined
     if (targetName === 'board-comment-text') field = 'commentDraft'
-    else if (targetName === 'edit-card-desc' && editDescription)
-      field = 'editDesc'
+    else if (targetName === 'edit-card-desc' && editDescription) field = 'editDesc'
     if (!field) {
       void uploadAttachments(files)
       return

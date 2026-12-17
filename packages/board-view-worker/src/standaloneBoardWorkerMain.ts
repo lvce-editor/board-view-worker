@@ -10,10 +10,7 @@ const showIdeLayout = async (): Promise<void> => {
   const idePath = getIdePath(url.pathname)
   if (idePath !== url.pathname) {
     // Send both requests before leaving the board route or replacing its view.
-    await Promise.all([
-      executeCommand('Layout.setPathName', idePath + url.search),
-      executeCommand('SideBar.show', 'Explorer'),
-    ])
+    await Promise.all([executeCommand('Layout.setPathName', idePath + url.search), executeCommand('SideBar.show', 'Explorer')])
   }
 }
 

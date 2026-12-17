@@ -4,10 +4,7 @@ import type { ViewContext, VirtualDomViewInstance } from '@lvce-editor/api'
 import { expect, jest, test } from '@jest/globals'
 import type { CardDetailHost } from '../src/parts/CardDetail/CardDetailProtocol.ts'
 import { createSession } from '../src/parts/BoardView/BoardSession.ts'
-import {
-  createInstance as createBoardInstance,
-  type BoardHost,
-} from '../src/parts/BoardView/BoardView.ts'
+import { createInstance as createBoardInstance, type BoardHost } from '../src/parts/BoardView/BoardView.ts'
 import { indexCardLists } from '../src/parts/BoardView/CardLayout.ts'
 import { renderDescriptionMarkdown } from '../src/parts/BoardView/DescriptionMarkdown.ts'
 import { render } from '../src/parts/BoardView/Render.ts'
@@ -15,10 +12,7 @@ import { TrelloError, type TrelloBoard } from '../src/parts/BoardView/Trello.ts'
 import { maxTrelloTextLength } from '../src/parts/BoardView/TrelloLimits.ts'
 import { createCardDetail } from '../src/parts/CardDetail/CardDetail.ts'
 
-const createInstance = (
-  context: ViewContext,
-  host: BoardHost,
-): ReturnType<typeof createBoardInstance> =>
+const createInstance = (context: ViewContext, host: BoardHost): ReturnType<typeof createBoardInstance> =>
   createBoardInstance(context, host, createCardDetail)
 
 const board: TrelloBoard = {
@@ -46,18 +40,10 @@ const createHost = (): BoardHost => ({
   addAttachment: jest.fn<BoardHost['addAttachment']>(),
   addComment: jest.fn<BoardHost['addComment']>(),
   archiveCard: jest.fn<BoardHost['archiveCard']>().mockResolvedValue(undefined),
-  authorize: jest
-    .fn<BoardHost['authorize']>()
-    .mockResolvedValue(
-      'https://backend.test/auth/trello/connect?ticket=one-use',
-    ),
-  boards: jest
-    .fn<BoardHost['boards']>()
-    .mockResolvedValue([{ id: '5k8NLHLh', name: 'Work' }]),
+  authorize: jest.fn<BoardHost['authorize']>().mockResolvedValue('https://backend.test/auth/trello/connect?ticket=one-use'),
+  boards: jest.fn<BoardHost['boards']>().mockResolvedValue([{ id: '5k8NLHLh', name: 'Work' }]),
   cachedBoard: jest.fn<BoardHost['cachedBoard']>().mockResolvedValue(undefined),
-  cachedBoards: jest
-    .fn<BoardHost['cachedBoards']>()
-    .mockResolvedValue(undefined),
+  cachedBoards: jest.fn<BoardHost['cachedBoards']>().mockResolvedValue(undefined),
   createCard: jest.fn<BoardHost['createCard']>().mockResolvedValue({
     desc: '',
     id: 'new',
@@ -65,9 +51,7 @@ const createHost = (): BoardHost => ({
     name: 'New task',
     pos: 2,
   }),
-  createFavicon: jest
-    .fn<BoardHost['createFavicon']>()
-    .mockResolvedValue('data:image/svg+xml,photo'),
+  createFavicon: jest.fn<BoardHost['createFavicon']>().mockResolvedValue('data:image/svg+xml,photo'),
   execute: jest.fn<BoardHost['execute']>().mockResolvedValue(undefined),
   load: jest.fn<BoardHost['load']>().mockResolvedValue(board),
   loadAttachmentImage: jest.fn<BoardHost['loadAttachmentImage']>(),
@@ -79,28 +63,20 @@ const createHost = (): BoardHost => ({
   loadDescriptionImages: async (markdown) => markdown,
   moveCard: jest.fn<BoardHost['moveCard']>().mockResolvedValue(undefined),
   read: jest.fn<BoardHost['read']>().mockResolvedValue([]),
-  renderDescriptionMarkdown: jest
-    .fn<BoardHost['renderDescriptionMarkdown']>()
-    .mockImplementation(async (text) => renderDescriptionMarkdown(text)),
+  renderDescriptionMarkdown: jest.fn<BoardHost['renderDescriptionMarkdown']>().mockImplementation(async (text) => renderDescriptionMarkdown(text)),
   revoke: jest.fn<BoardHost['revoke']>().mockResolvedValue(undefined),
   search: jest.fn<BoardHost['search']>().mockResolvedValue([]),
   session: createSession(),
-  status: jest
-    .fn<BoardHost['status']>()
-    .mockResolvedValue({ configured: true, connected: true }),
-  updateCard: jest
-    .fn<BoardHost['updateCard']>()
-    .mockImplementation(async (id, name, desc) => ({
-      desc,
-      id,
-      idList: 'todo',
-      name,
-      pos: 1,
-    })),
+  status: jest.fn<BoardHost['status']>().mockResolvedValue({ configured: true, connected: true }),
+  updateCard: jest.fn<BoardHost['updateCard']>().mockImplementation(async (id, name, desc) => ({
+    desc,
+    id,
+    idList: 'todo',
+    name,
+    pos: 1,
+  })),
   write: jest.fn<BoardHost['write']>().mockResolvedValue(undefined),
-  writeClipboardText: jest
-    .fn<BoardHost['writeClipboardText']>()
-    .mockResolvedValue(undefined),
+  writeClipboardText: jest.fn<BoardHost['writeClipboardText']>().mockResolvedValue(undefined),
 })
 
 const coverImage = {
@@ -109,9 +85,7 @@ const coverImage = {
   grant: 'grant',
   url: 'https://backend.test/auth/trello/covers/image/nonce.tag.ticket',
 }
-const withCover = (
-  image: NonNullable<TrelloBoard['cards'][number]['coverImage']>,
-): TrelloBoard => ({
+const withCover = (image: NonNullable<TrelloBoard['cards'][number]['coverImage']>): TrelloBoard => ({
   ...board,
   cards: board.cards.map((card) => ({ ...card, coverImage: image })),
 })
@@ -143,14 +117,10 @@ test('keeps cover URLs stable across board polls and renews them before expiry',
     expect(host.session.get(id)?.board.cards[0]?.coverImage).toBe(initial)
     await jest.advanceTimersByTimeAsync(15_000)
     expect(host.session.get(id)?.board.cards[0]?.coverImage).toBe(renewed)
-    jest
-      .mocked(host.load)
-      .mockResolvedValue({ ...board, coverConnectionRequired: true })
+    jest.mocked(host.load).mockResolvedValue({ ...board, coverConnectionRequired: true })
     await jest.advanceTimersByTimeAsync(15_000)
     expect(host.session.get(id)?.board.cards[0]?.coverImage).toBeUndefined()
-    expect(JSON.stringify(await view.render())).toContain(
-      'Connect Trello images',
-    )
+    expect(JSON.stringify(await view.render())).toContain('Connect Trello images')
   } finally {
     view.dispose?.()
     jest.useRealTimers()
@@ -174,11 +144,7 @@ test('polls the open board, recovers from failure and discards a response after 
     ],
   }
   const pending = Promise.withResolvers<TrelloBoard>()
-  jest
-    .mocked(host.load)
-    .mockRejectedValueOnce(new Error('Offline'))
-    .mockResolvedValueOnce(updated)
-    .mockReturnValueOnce(pending.promise)
+  jest.mocked(host.load).mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce(updated).mockReturnValueOnce(pending.promise)
   jest.mocked(host.read).mockResolvedValue([id])
   host.session.set(id, { board })
   const view = await createInstance(context, host)
@@ -207,13 +173,7 @@ test('keeps the cached frame on identical data and clears it when access is deni
   const host = createHost()
   const id = '5k8NLHLh'
   const pending = Promise.withResolvers<TrelloBoard>()
-  jest
-    .mocked(host.execute)
-    .mockImplementation(async (command) =>
-      command === 'Layout.getHref'
-        ? `https://example.com/boards/#${id}`
-        : undefined,
-    )
+  jest.mocked(host.execute).mockImplementation(async (command) => (command === 'Layout.getHref' ? `https://example.com/boards/#${id}` : undefined))
   jest.mocked(host.cachedBoard).mockResolvedValue(board)
   jest
     .mocked(host.load)
@@ -237,28 +197,21 @@ test('keeps the cached frame on identical data and clears it when access is deni
 
     await jest.advanceTimersByTimeAsync(15_000)
     expect(host.session.get(id)).toBeUndefined()
-    expect(JSON.stringify(await view.render())).toContain(
-      'Trello denied access.',
-    )
+    expect(JSON.stringify(await view.render())).toContain('Trello denied access.')
   } finally {
     view.dispose?.()
     jest.useRealTimers()
   }
 })
 
-const boardTile = async (
-  view: VirtualDomViewInstance,
-  id: string,
-): Promise<unknown> => {
+const boardTile = async (view: VirtualDomViewInstance, id: string): Promise<unknown> => {
   const dom = await view.render()
   return dom.find((node) => node.name === `board-select:${id}`)
 }
 
 test('shows setup, renders empty lists and saves only board IDs', async () => {
   const host = createHost()
-  jest
-    .mocked(host.status)
-    .mockResolvedValueOnce({ configured: true, connected: false })
+  jest.mocked(host.status).mockResolvedValueOnce({ configured: true, connected: false })
   const context = createContext()
   const view = await createInstance(context, host)
   await flush()
@@ -290,9 +243,7 @@ test('shows setup, renders empty lists and saves only board IDs', async () => {
   expect(dom).toContain('List actions for Empty')
   expect(dom).toContain('"title":"List actions"')
   expect(host.execute).toHaveBeenCalledWith('WindowTitle.set', 'Work')
-  expect(host.write).toHaveBeenCalledWith('chat2.connectedBoardIds', [
-    '5k8NLHLh',
-  ])
+  expect(host.write).toHaveBeenCalledWith('chat2.connectedBoardIds', ['5k8NLHLh'])
   expect(host.write).toHaveBeenCalledWith('chat2.connectedBoardNames', {
     '5k8NLHLh': 'Work',
   })
@@ -306,10 +257,7 @@ test('shows setup, renders empty lists and saves only board IDs', async () => {
   expect(context.requestRerender).toHaveBeenCalled()
   view.dispose?.()
   await flush()
-  expect(host.execute).toHaveBeenLastCalledWith(
-    'WindowTitle.set',
-    'Lvce Editor',
-  )
+  expect(host.execute).toHaveBeenLastCalledWith('WindowTitle.set', 'Lvce Editor')
 })
 
 test('searches connected boards by name and opens the selected result', async () => {
@@ -320,11 +268,7 @@ test('searches connected boards by name and opens the selected result', async ()
   ])
   jest
     .mocked(host.search)
-    .mockImplementation(async (query) =>
-      query === 'missing'
-        ? []
-        : [{ id: '12345678', kind: 'board', name: 'Personal Tasks' }],
-    )
+    .mockImplementation(async (query) => (query === 'missing' ? [] : [{ id: '12345678', kind: 'board', name: 'Personal Tasks' }]))
   const view = await createInstance(createContext(), host)
   await flush()
   await view.handleEvent?.({
@@ -334,9 +278,7 @@ test('searches connected boards by name and opens the selected result', async ()
   })
   await new Promise((resolve) => setTimeout(resolve, 300))
   await flush()
-  expect(JSON.stringify(await view.render())).toContain(
-    'No boards or cards found',
-  )
+  expect(JSON.stringify(await view.render())).toContain('No boards or cards found')
   await view.handleEvent?.({
     name: 'board-search',
     type: 'input',
@@ -349,9 +291,7 @@ test('searches connected boards by name and opens the selected result', async ()
   expect(dom).toContain('BoardSearchResult')
   expect(dom).not.toContain('Lvce Editor')
   await view.handleEvent?.({ name: 'board-search', type: 'input', value: '' })
-  expect(JSON.stringify(await view.render())).not.toContain(
-    'BoardSearchResults',
-  )
+  expect(JSON.stringify(await view.render())).not.toContain('BoardSearchResults')
   await view.handleEvent?.({
     name: 'board-search',
     type: 'input',
@@ -464,25 +404,15 @@ test('searches Trello cards remotely and opens the owning board and card', async
   })
   await flush()
   expect(host.load).toHaveBeenCalledWith('12345678', expect.any(AbortSignal))
-  expect(host.loadCard).toHaveBeenCalledWith(
-    cardId,
-    expect.any(AbortSignal),
-    expect.any(Function),
-  )
+  expect(host.loadCard).toHaveBeenCalledWith(cardId, expect.any(AbortSignal), expect.any(Function))
   expect(JSON.stringify(await view.render())).toContain('BoardDialogOverlay')
   view.dispose?.()
 })
 
 test('ignores late search results after blur and preserves the query', async () => {
   const host = createHost()
-  let resolveSearch:
-    | ((results: Awaited<ReturnType<BoardHost['search']>>) => void)
-    | undefined
-  jest
-    .mocked(host.search)
-    .mockImplementation(
-      () => new Promise((resolve) => (resolveSearch = resolve)),
-    )
+  let resolveSearch: ((results: Awaited<ReturnType<BoardHost['search']>>) => void) | undefined
+  jest.mocked(host.search).mockImplementation(() => new Promise((resolve) => (resolveSearch = resolve)))
   const view = await createInstance(createContext(), host)
   await view.handleEvent?.({ name: 'board-search', type: 'click' })
   await view.handleEvent?.({
@@ -514,10 +444,7 @@ test('renders each selected board background and clears it when switching boards
   jest.mocked(host.load).mockImplementation(async (id) => ({
     ...board,
     backgroundColor: id === '5k8NLHLh' ? '#ff58b0' : '#9b42c8',
-    backgroundGradient:
-      id === '5k8NLHLh'
-        ? 'linear-gradient(135deg, #a82be0, #ff58b0)'
-        : 'linear-gradient(135deg, #5b2ca0, #9b42c8)',
+    backgroundGradient: id === '5k8NLHLh' ? 'linear-gradient(135deg, #a82be0, #ff58b0)' : 'linear-gradient(135deg, #5b2ca0, #9b42c8)',
     id,
   }))
   const view = await createInstance(createContext(), host)
@@ -528,9 +455,7 @@ test('renders each selected board background and clears it when switching boards
   })
   await view.handleEvent?.({ name: 'board-connect', type: 'submit' })
   await flush()
-  expect(JSON.stringify(await view.render())).toContain(
-    'linear-gradient(135deg, #a82be0, #ff58b0)',
-  )
+  expect(JSON.stringify(await view.render())).toContain('linear-gradient(135deg, #a82be0, #ff58b0)')
   await view.handleEvent?.({ name: 'board-change', type: 'click' })
   await view.handleEvent?.({
     name: 'board-id',
@@ -549,10 +474,7 @@ test('stale completion and disposed requests cannot replace current state', asyn
   const host = createHost()
   const first = Promise.withResolvers<TrelloBoard>()
   const second = Promise.withResolvers<TrelloBoard>()
-  jest
-    .mocked(host.load)
-    .mockReturnValueOnce(first.promise)
-    .mockReturnValueOnce(second.promise)
+  jest.mocked(host.load).mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
   const context = createContext()
   const view = await createInstance(context, host)
   await view.handleEvent?.({
@@ -585,9 +507,7 @@ test('stale completion and disposed requests cannot replace current state', asyn
   const notifications = jest.mocked(context.requestRerender).mock.calls.length
   pending.resolve({ ...board, name: 'Disposed' })
   await flush()
-  expect(jest.mocked(context.requestRerender).mock.calls).toHaveLength(
-    notifications,
-  )
+  expect(jest.mocked(context.requestRerender).mock.calls).toHaveLength(notifications)
 })
 
 test('refreshing a renamed board updates the window title', async () => {
@@ -595,15 +515,10 @@ test('refreshing a renamed board updates the window title', async () => {
   jest.mocked(host.read).mockResolvedValue(['5k8NLHLh'])
   host.session.set('5k8NLHLh', { board })
   const view = await createInstance(createContext(), host)
-  jest
-    .mocked(host.load)
-    .mockResolvedValueOnce({ ...board, name: 'Renamed board' })
+  jest.mocked(host.load).mockResolvedValueOnce({ ...board, name: 'Renamed board' })
   await view.handleEvent?.({ name: 'board-refresh', type: 'click' })
   await flush()
-  expect(host.execute).toHaveBeenLastCalledWith(
-    'WindowTitle.set',
-    'Renamed board',
-  )
+  expect(host.execute).toHaveBeenLastCalledWith('WindowTitle.set', 'Renamed board')
 })
 
 test('shows readable failure and recovers on retry', async () => {
@@ -626,17 +541,13 @@ test('shows readable failure and recovers on retry', async () => {
   await view.handleEvent?.({ name: 'board-retry', type: 'click' })
   await flush()
   expect(JSON.stringify(await view.render())).toContain('A task')
-  expect(JSON.stringify(await view.render())).not.toContain(
-    'TRELLO_SERVER_ERROR',
-  )
+  expect(JSON.stringify(await view.render())).not.toContain('TRELLO_SERVER_ERROR')
 })
 
 test('restores remembered IDs, never credentials, and disconnects', async () => {
   const host = createHost()
   jest.mocked(host.read).mockResolvedValue(['5k8NLHLh'])
-  jest
-    .mocked(host.status)
-    .mockResolvedValueOnce({ configured: true, connected: false })
+  jest.mocked(host.status).mockResolvedValueOnce({ configured: true, connected: false })
   const view = await createInstance(createContext(), host)
   await flush()
   expect(JSON.stringify(await view.render())).toContain('Connect Trello')
@@ -686,16 +597,12 @@ test('groups cards without dropping empty columns', () => {
     0,
   )
   expect(dom.filter((node) => node.className === 'BoardColumn')).toHaveLength(2)
-  expect(
-    dom.filter((node) => String(node.className).includes('BoardCardButton')),
-  ).toHaveLength(2)
+  expect(dom.filter((node) => String(node.className).includes('BoardCardButton'))).toHaveLength(2)
   expect(JSON.stringify(dom)).toContain('BoardCardCover')
   expect(JSON.stringify(dom)).toContain(coverImage.url)
   expect(JSON.stringify(dom)).toContain('A task')
   const readColumnText = (className: string): readonly (string | undefined)[] =>
-    dom.flatMap((node, index) =>
-      node.className === className ? [dom[index + 1].text] : [],
-    )
+    dom.flatMap((node, index) => (node.className === className ? [dom[index + 1].text] : []))
   expect(readColumnText('BoardColumnTitle')).toEqual(['Todo', 'Empty'])
   expect(readColumnText('BoardColumnCount')).toEqual(['2', '0'])
 })
@@ -713,9 +620,7 @@ test('saves a title on blur and updates the board after Trello confirms', async 
   const previousFocusContext = view.getContext?.() || {}
   await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
   await flush()
-  expect(
-    view.renderFocus?.(previousFocusContext, view.getContext?.() || {}),
-  ).toBe('[role="dialog"]')
+  expect(view.renderFocus?.(previousFocusContext, view.getContext?.() || {})).toBe('[role="dialog"]')
   expect(JSON.stringify(await view.render())).toContain('BoardDialogOverlay')
   expect(JSON.stringify(await view.render())).not.toContain('"autoFocus":true')
   expect(JSON.stringify(await view.render())).toContain('Details')
@@ -734,12 +639,7 @@ test('saves a title on blur and updates the board after Trello confirms', async 
   })
   await view.handleEvent?.({ name: 'edit-card-name', type: 'blur' })
   await flush()
-  expect(host.updateCard).toHaveBeenCalledWith(
-    'one',
-    'Renamed',
-    'New details',
-    expect.anything(),
-  )
+  expect(host.updateCard).toHaveBeenCalledWith('one', 'Renamed', 'New details', expect.anything())
   const dom = JSON.stringify(await view.render())
   expect(dom).toContain('Renamed')
   expect(dom).toContain('BoardDialogOverlay')
@@ -770,12 +670,7 @@ test('saves description changes when returning to the preview', async () => {
   })
   await view.handleEvent?.({ name: 'board-description-edit', type: 'click' })
   await flush()
-  expect(host.updateCard).toHaveBeenCalledWith(
-    'one',
-    'A task',
-    'Revised description',
-    expect.any(AbortSignal),
-  )
+  expect(host.updateCard).toHaveBeenCalledWith('one', 'A task', 'Revised description', expect.any(AbortSignal))
   expect(JSON.stringify(await view.render())).toContain('Revised description')
   await view.handleEvent?.({ name: 'board-card-cancel', type: 'click' })
   expect(host.updateCard).toHaveBeenCalledTimes(1)
@@ -812,30 +707,22 @@ test('retains the draft after a failed card save and lets users retry or cancel'
   expect(failedDom).toContain('BoardDialogOverlay')
   expect(host.session.get('5k8NLHLh')?.board.cards[0]?.name).toBe('A task')
   await view.handleEvent?.({ name: 'board-card-cancel', type: 'click' })
-  expect(JSON.stringify(await view.render())).not.toContain(
-    'BoardDialogOverlay',
-  )
+  expect(JSON.stringify(await view.render())).not.toContain('BoardDialogOverlay')
   await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
   await flush()
   const oldFocusContext = view.getContext?.() || {}
   view.handleDialogKeyDown('Escape')
   await flush()
-  expect(JSON.stringify(await view.render())).not.toContain(
-    'BoardDialogOverlay',
-  )
+  expect(JSON.stringify(await view.render())).not.toContain('BoardDialogOverlay')
   // Focus returns to the card's list, which points at the closed card.
-  expect(view.renderFocus?.(oldFocusContext, view.getContext?.() || {})).toBe(
-    '[data-list="todo"]',
-  )
+  expect(view.renderFocus?.(oldFocusContext, view.getContext?.() || {})).toBe('[data-list="todo"]')
   const restoredDom = JSON.stringify(await view.render())
   expect(restoredDom).toContain('"ariaActivedescendant":"BoardCardActive"')
   expect(restoredDom).toMatch(activeCardOne)
 })
 
 type DomNode = Readonly<Record<string, unknown>>
-const renderNodes = async (
-  view: Readonly<VirtualDomViewInstance>,
-): Promise<readonly DomNode[]> => view.render()
+const renderNodes = async (view: Readonly<VirtualDomViewInstance>): Promise<readonly DomNode[]> => view.render()
 
 test('keeps focus on the card list and moves the active card with the keyboard', async () => {
   const host = createHost()
@@ -860,9 +747,7 @@ test('keeps focus on the card list and moves the active card with the keyboard',
     const list = dom.find((node) => node['data-list'] === 'todo')
     const active = dom.filter((node) => node.id === 'BoardCardActive')
     expect(active.length).toBeLessThanOrEqual(1)
-    expect(list?.ariaActivedescendant).toBe(
-      active.length > 0 ? 'BoardCardActive' : undefined,
-    )
+    expect(list?.ariaActivedescendant).toBe(active.length > 0 ? 'BoardCardActive' : undefined)
     return active[0]?.name
   }
   const nodes = await renderNodes(view)
@@ -885,11 +770,7 @@ test('keeps focus on the card list and moves the active card with the keyboard',
   expect(await getActive()).toBe('board-card:three')
   view.handleBoardCardsKeyDown('todo', 'Enter')
   await flush()
-  expect(host.loadCard).toHaveBeenCalledWith(
-    'three',
-    expect.anything(),
-    expect.anything(),
-  )
+  expect(host.loadCard).toHaveBeenCalledWith('three', expect.anything(), expect.anything())
   expect(JSON.stringify(await view.render())).toContain('BoardDialogOverlay')
   // The empty list is not a focus target.
   const finalNodes = await renderNodes(view)
@@ -959,9 +840,7 @@ test('same-list and cancelled drops do not persist a move', async () => {
   view.handleBoardDragEnd()
 
   expect(host.moveCard).not.toHaveBeenCalled()
-  expect(JSON.stringify(await view.render())).not.toContain(
-    'BoardCardsDropTarget',
-  )
+  expect(JSON.stringify(await view.render())).not.toContain('BoardCardsDropTarget')
 })
 
 test('failed moves restore the original list and show recoverable feedback', async () => {
@@ -1011,9 +890,7 @@ test('keeps connected boards across layout changes without saving credentials', 
 
 test('offers browser authorization and cancels polling when the view is disposed', async () => {
   const host = createHost()
-  jest
-    .mocked(host.status)
-    .mockResolvedValue({ configured: true, connected: false })
+  jest.mocked(host.status).mockResolvedValue({ configured: true, connected: false })
   const view = await createInstance(createContext(), host)
   await view.handleEvent?.({ name: 'board-provider:trello', type: 'click' })
   await flush()
@@ -1075,48 +952,36 @@ test.each([
   ['https://lvce-editor.github.io/board-view-worker/boards/', 'board'],
   ['https://lvce-editor.github.io/lvce-editor/boards/', 'editor'],
   ['https://lvce-editor.github.io/chat-view-2/', undefined],
-] as const)(
-  'updates automatically after consent from %s',
-  async (href, target) => {
-    jest.useFakeTimers()
-    const host = createHost()
-    jest
-      .mocked(host.execute)
-      .mockImplementation(async (command) =>
-        command === 'Layout.getHref' ? href : undefined,
-      )
-    jest
-      .mocked(host.status)
-      .mockResolvedValueOnce({ configured: true, connected: false })
-      .mockResolvedValueOnce({ configured: true, connected: false })
-    const view = await createInstance(createContext(), host)
-    try {
-      await view.handleEvent?.({ name: 'board-provider:trello', type: 'click' })
-      await jest.advanceTimersByTimeAsync(0)
-      await view.handleEvent?.({ name: 'board-authorize', type: 'click' })
-      await jest.advanceTimersByTimeAsync(0)
-      expect(host.authorize).toHaveBeenCalledWith(expect.anything(), target)
-      expect(host.execute).not.toHaveBeenCalledWith('Layout.focusWindow')
-      expect(JSON.stringify(await view.render())).toContain(
-        'Continue to Trello',
-      )
-      await jest.advanceTimersByTimeAsync(2000)
-      const dom = JSON.stringify(await view.render())
-      expect(
-        jest
-          .mocked(host.execute)
-          .mock.calls.flat()
-          .filter((command) => command === 'Layout.focusWindow'),
-      ).toHaveLength(target === 'desktop' ? 1 : 0)
-      expect(dom).toContain('Trello board')
-      expect(dom).not.toContain('Continue to Trello')
-      expect(dom).not.toContain('Waiting for Trello')
-    } finally {
-      view.dispose?.()
-      jest.useRealTimers()
-    }
-  },
-)
+] as const)('updates automatically after consent from %s', async (href, target) => {
+  jest.useFakeTimers()
+  const host = createHost()
+  jest.mocked(host.execute).mockImplementation(async (command) => (command === 'Layout.getHref' ? href : undefined))
+  jest.mocked(host.status).mockResolvedValueOnce({ configured: true, connected: false }).mockResolvedValueOnce({ configured: true, connected: false })
+  const view = await createInstance(createContext(), host)
+  try {
+    await view.handleEvent?.({ name: 'board-provider:trello', type: 'click' })
+    await jest.advanceTimersByTimeAsync(0)
+    await view.handleEvent?.({ name: 'board-authorize', type: 'click' })
+    await jest.advanceTimersByTimeAsync(0)
+    expect(host.authorize).toHaveBeenCalledWith(expect.anything(), target)
+    expect(host.execute).not.toHaveBeenCalledWith('Layout.focusWindow')
+    expect(JSON.stringify(await view.render())).toContain('Continue to Trello')
+    await jest.advanceTimersByTimeAsync(2000)
+    const dom = JSON.stringify(await view.render())
+    expect(
+      jest
+        .mocked(host.execute)
+        .mock.calls.flat()
+        .filter((command) => command === 'Layout.focusWindow'),
+    ).toHaveLength(target === 'desktop' ? 1 : 0)
+    expect(dom).toContain('Trello board')
+    expect(dom).not.toContain('Continue to Trello')
+    expect(dom).not.toContain('Waiting for Trello')
+  } finally {
+    view.dispose?.()
+    jest.useRealTimers()
+  }
+})
 
 test('opens remembered boards after reload without requesting Trello credentials', async () => {
   const host = createHost()
@@ -1148,9 +1013,7 @@ test('shows saved names for remembered boards when Trello is disconnected', asyn
           '5k8NLHLh': 'Engineering',
         },
   )
-  jest
-    .mocked(host.status)
-    .mockResolvedValue({ configured: true, connected: false })
+  jest.mocked(host.status).mockResolvedValue({ configured: true, connected: false })
   const view = await createInstance(createContext(), host)
   await flush()
   await view.handleEvent?.({ name: 'board-provider:trello', type: 'click' })
@@ -1175,9 +1038,7 @@ test('discovers named boards and opens a board tile directly', async () => {
   await view.handleEvent?.({ name: 'board-provider:trello', type: 'click' })
   await flush()
   const dom = await view.render()
-  expect(
-    dom.find((node) => node.name === 'board-select:5k8NLHLh'),
-  ).toMatchObject({
+  expect(dom.find((node) => node.name === 'board-select:5k8NLHLh')).toMatchObject({
     ariaLabel: 'Open Work',
     className: 'BoardTile',
     disabled: false,
@@ -1216,11 +1077,8 @@ test('discovers Trello boards automatically on entry and reload', async () => {
 
 test('keeps a cached board list on a transient error and clears it when Trello disconnects', async () => {
   const host = createHost()
-  const pending =
-    Promise.withResolvers<Awaited<ReturnType<BoardHost['status']>>>()
-  jest
-    .mocked(host.cachedBoards)
-    .mockResolvedValue([{ id: '11111111', name: 'Cached board' }])
+  const pending = Promise.withResolvers<Awaited<ReturnType<BoardHost['status']>>>()
+  jest.mocked(host.cachedBoards).mockResolvedValue([{ id: '11111111', name: 'Cached board' }])
   jest.mocked(host.status).mockReturnValueOnce(pending.promise)
   const view = await createInstance(createContext(), host)
   await flush()
@@ -1232,9 +1090,7 @@ test('keeps a cached board list on a transient error and clears it when Trello d
   await flush()
   expect(await boardTile(view, '11111111')).toBeDefined()
 
-  jest
-    .mocked(host.status)
-    .mockResolvedValue({ configured: true, connected: false })
+  jest.mocked(host.status).mockResolvedValue({ configured: true, connected: false })
   await view.handleEvent?.({ name: 'board-check-account', type: 'click' })
   await flush()
   expect(await boardTile(view, '11111111')).toBeUndefined()
@@ -1252,8 +1108,7 @@ test.each([
   jest.mocked(host.load).mockReturnValue(pendingBoard.promise)
   jest.mocked(host.read).mockResolvedValue(['12345678'])
   jest.mocked(host.execute).mockImplementation(async (command) => {
-    if (command === 'Layout.getHref')
-      return 'https://example.com/board#12345678'
+    if (command === 'Layout.getHref') return 'https://example.com/board#12345678'
     return undefined
   })
   const context = createContext()
@@ -1263,9 +1118,7 @@ test.each([
     jest.mocked(context.requestRerender).mockClear()
     await jest.advanceTimersByTimeAsync(loadTime)
     expect(context.requestRerender).toHaveBeenCalledTimes(showsStatus ? 1 : 0)
-    expect(JSON.stringify(await view.render()).includes('Loading…')).toBe(
-      showsStatus,
-    )
+    expect(JSON.stringify(await view.render()).includes('Loading…')).toBe(showsStatus)
     pendingBoard.resolve(board)
     await flush()
     const loadedDom = JSON.stringify(await view.render())
@@ -1285,14 +1138,10 @@ test('restores the board from its URL hash before saved view state', async () =>
   jest.mocked(host.load).mockReturnValue(pendingBoard.promise)
   jest.mocked(host.read).mockResolvedValue(['5k8NLHLh', '12345678'])
   jest.mocked(host.execute).mockImplementation(async (command) => {
-    if (command === 'Layout.getHref')
-      return 'https://example.com/board?workspace=one#12345678'
+    if (command === 'Layout.getHref') return 'https://example.com/board?workspace=one#12345678'
     return undefined
   })
-  const view = await createInstance(
-    { ...createContext(), state: { boardId: '5k8NLHLh' } },
-    host,
-  )
+  const view = await createInstance({ ...createContext(), state: { boardId: '5k8NLHLh' } }, host)
   const pendingDom = JSON.stringify(await view.render())
   expect(pendingDom).not.toContain('Loading…')
   expect(pendingDom).not.toContain('Connect Trello')
@@ -1356,10 +1205,7 @@ test('does not start the description worker until a description preview is used'
 
 test('discards a description result after switching cards', async () => {
   const host = createHost()
-  const pending =
-    Promise.withResolvers<
-      Awaited<ReturnType<BoardHost['renderDescriptionMarkdown']>>
-    >()
+  const pending = Promise.withResolvers<Awaited<ReturnType<BoardHost['renderDescriptionMarkdown']>>>()
   jest.mocked(host.renderDescriptionMarkdown).mockReturnValue(pending.promise)
   const view = await createInstance(createContext(), host)
   await view.handleEvent?.({
@@ -1395,22 +1241,17 @@ test('recovers when the description worker rejects a conversion', async () => {
   await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
   await flush()
   await flush()
-  expect(JSON.stringify(await view.render())).toContain(
-    'Unable to render the description preview.',
-  )
+  expect(JSON.stringify(await view.render())).toContain('Unable to render the description preview.')
   await view.handleEvent?.({ name: 'board-description-retry', type: 'click' })
   await flush()
-  expect(JSON.stringify(await view.render())).toContain(
-    'BoardDescriptionMarkdown',
-  )
+  expect(JSON.stringify(await view.render())).toContain('BoardDescriptionMarkdown')
   view.dispose?.()
 })
 
 test('selection updates the board URL hash and clearing selection removes it', async () => {
   const host = createHost()
   jest.mocked(host.execute).mockImplementation(async (command) => {
-    if (command === 'Layout.getHref')
-      return 'https://example.com/board?workspace=one#old'
+    if (command === 'Layout.getHref') return 'https://example.com/board?workspace=one#old'
     return undefined
   })
   const view = await createInstance(createContext(), host)
@@ -1436,9 +1277,7 @@ test('shows the existing empty state for an automatically discovered empty accou
 
 test('keeps the Trello connection flow for disconnected accounts on entry', async () => {
   const host = createHost()
-  jest
-    .mocked(host.status)
-    .mockResolvedValue({ configured: true, connected: false })
+  jest.mocked(host.status).mockResolvedValue({ configured: true, connected: false })
   const view = await createInstance(createContext(), host)
   await flush()
   expect(host.status).toHaveBeenCalledTimes(1)
@@ -1469,9 +1308,7 @@ test('failed discovery retries the board list instead of loading an empty ID', a
   jest.mocked(host.boards).mockRejectedValueOnce(new Error('offline'))
   const view = await createInstance(createContext(), host)
   await flush()
-  expect(JSON.stringify(await view.render())).toContain(
-    'Unable to connect Trello',
-  )
+  expect(JSON.stringify(await view.render())).toContain('Unable to connect Trello')
   await view.handleEvent?.({ name: 'board-check-account', type: 'click' })
   await flush()
   expect(host.boards).toHaveBeenCalledTimes(2)
@@ -1481,42 +1318,29 @@ test('failed discovery retries the board list instead of loading an empty ID', a
   })
 })
 
-test.each(['navigate', 'disconnect', 'dispose'])(
-  'late discovery cannot restore options after %s',
-  async (action) => {
-    const host = createHost()
-    const pending =
-      Promise.withResolvers<readonly { id: string; name: string }[]>()
-    jest.mocked(host.boards).mockReturnValueOnce(pending.promise)
-    const view = await createInstance(createContext(), host)
-    await flush()
-    expect(JSON.stringify(await view.render())).not.toContain(
-      'Loading your Trello boards',
-    )
-    await new Promise((resolve) => setTimeout(resolve, 500))
-    expect(JSON.stringify(await view.render())).toContain(
-      'Loading your Trello boards',
-    )
-    if (action === 'dispose') view.dispose?.()
-    else
-      await view.handleEvent?.({
-        name:
-          action === 'navigate'
-            ? 'board-providers'
-            : 'board-disconnect-account',
-        type: 'click',
-      })
-    await flush()
-    pending.resolve([{ id: '11111111', name: 'Stale options' }])
-    await flush()
-    expect(JSON.stringify(await view.render())).not.toContain('Stale options')
-    expect(jest.mocked(host.boards).mock.calls[0][0].aborted).toBe(true)
-  },
-)
+test.each(['navigate', 'disconnect', 'dispose'])('late discovery cannot restore options after %s', async (action) => {
+  const host = createHost()
+  const pending = Promise.withResolvers<readonly { id: string; name: string }[]>()
+  jest.mocked(host.boards).mockReturnValueOnce(pending.promise)
+  const view = await createInstance(createContext(), host)
+  await flush()
+  expect(JSON.stringify(await view.render())).not.toContain('Loading your Trello boards')
+  await new Promise((resolve) => setTimeout(resolve, 500))
+  expect(JSON.stringify(await view.render())).toContain('Loading your Trello boards')
+  if (action === 'dispose') view.dispose?.()
+  else
+    await view.handleEvent?.({
+      name: action === 'navigate' ? 'board-providers' : 'board-disconnect-account',
+      type: 'click',
+    })
+  await flush()
+  pending.resolve([{ id: '11111111', name: 'Stale options' }])
+  await flush()
+  expect(JSON.stringify(await view.render())).not.toContain('Stale options')
+  expect(jest.mocked(host.boards).mock.calls[0][0].aborted).toBe(true)
+})
 
-const openBoard = async (
-  host: BoardHost,
-): Promise<Awaited<ReturnType<typeof createInstance>>> => {
+const openBoard = async (host: BoardHost): Promise<Awaited<ReturnType<typeof createInstance>>> => {
   host.session.set('5k8NLHLh', { board })
   jest.mocked(host.read).mockResolvedValue(['5k8NLHLh'])
   return createInstance(createContext(), host)
@@ -1530,9 +1354,7 @@ test('requests title focus only when opening a valid card composer', async () =>
   for (const list of ['todo', 'empty', 'todo']) {
     await view.handleEvent?.({ name: `board-add:${list}`, type: 'click' })
     const current = view.getContext?.() || {}
-    expect(view.renderFocus?.(previous, current)).toBe(
-      '[name="board-card-title"]',
-    )
+    expect(view.renderFocus?.(previous, current)).toBe('[name="board-card-title"]')
     await view.handleEvent?.({
       name: 'board-card-title',
       type: 'input',
@@ -1544,15 +1366,12 @@ test('requests title focus only when opening a valid card composer', async () =>
   await view.handleEvent?.({ name: 'board-cancel-card', type: 'click' })
   expect(view.renderFocus?.(previous, view.getContext?.() || {})).toBe('')
   await view.handleEvent?.({ name: 'board-add:todo', type: 'click' })
-  expect(view.renderFocus?.(previous, view.getContext?.() || {})).toBe(
-    '[name="board-card-title"]',
-  )
+  expect(view.renderFocus?.(previous, view.getContext?.() || {})).toBe('[name="board-card-title"]')
 })
 
 test('adds a card to its list, prevents duplicate submissions and updates the cached board', async () => {
   const host = createHost()
-  const pending =
-    Promise.withResolvers<Awaited<ReturnType<BoardHost['createCard']>>>()
+  const pending = Promise.withResolvers<Awaited<ReturnType<BoardHost['createCard']>>>()
   jest.mocked(host.createCard).mockReturnValue(pending.promise)
   const view = await openBoard(host)
   await view.handleEvent?.({ name: 'board-add:todo', type: 'click' })
@@ -1566,11 +1385,7 @@ test('adds a card to its list, prevents duplicate submissions and updates the ca
   await view.handleEvent?.({ name: 'board-create-card', type: 'submit' })
   await view.handleEvent?.({ name: 'board-create-card', type: 'submit' })
   expect(host.createCard).toHaveBeenCalledTimes(1)
-  expect(host.createCard).toHaveBeenCalledWith(
-    'todo',
-    'New task',
-    expect.any(AbortSignal),
-  )
+  expect(host.createCard).toHaveBeenCalledWith('todo', 'New task', expect.any(AbortSignal))
   expect(JSON.stringify(await view.render())).toContain('Adding…')
   pending.resolve({
     desc: '',
@@ -1588,8 +1403,7 @@ test('adds a card to its list, prevents duplicate submissions and updates the ca
 
 test('dismisses a blurred card composer without interrupting a submit', async () => {
   const host = createHost()
-  const pending =
-    Promise.withResolvers<Awaited<ReturnType<BoardHost['createCard']>>>()
+  const pending = Promise.withResolvers<Awaited<ReturnType<BoardHost['createCard']>>>()
   jest.mocked(host.createCard).mockReturnValue(pending.promise)
   const view = await openBoard(host)
 
@@ -1643,46 +1457,38 @@ test('retains failed card titles, supports cancel and ignores invalid lists', as
   await view.handleEvent?.({ name: 'board-create-card', type: 'submit' })
   await flush()
   expect(JSON.stringify(await view.render())).toContain('Keep this title')
-  expect(JSON.stringify(await view.render())).toContain(
-    'If you have permission to add cards to this board, reconnect Trello and try again.',
-  )
-  expect(JSON.stringify(await view.render())).toContain(
-    'Your title has been kept.',
-  )
+  expect(JSON.stringify(await view.render())).toContain('If you have permission to add cards to this board, reconnect Trello and try again.')
+  expect(JSON.stringify(await view.render())).toContain('Your title has been kept.')
   await view.handleEvent?.({ name: 'board-cancel-card', type: 'click' })
   expect(JSON.stringify(await view.render())).not.toContain('Keep this title')
 })
 
-test.each(['board-change', 'dispose'])(
-  'late card creation after %s cannot change the current board',
-  async (action) => {
-    const host = createHost()
-    const pending =
-      Promise.withResolvers<Awaited<ReturnType<BoardHost['createCard']>>>()
-    jest.mocked(host.createCard).mockReturnValue(pending.promise)
-    const view = await openBoard(host)
-    await view.handleEvent?.({ name: 'board-add:todo', type: 'click' })
-    await view.handleEvent?.({
-      name: 'board-card-title',
-      type: 'input',
-      value: 'Stale card',
-    })
-    await view.handleEvent?.({ name: 'board-create-card', type: 'submit' })
-    if (action === 'dispose') view.dispose?.()
-    else await view.handleEvent?.({ name: action, type: 'click' })
-    expect(jest.mocked(host.createCard).mock.calls[0]?.[2].aborted).toBe(true)
-    pending.resolve({
-      desc: '',
-      id: 'stale',
-      idList: 'todo',
-      name: 'Stale card',
-      pos: 2,
-    })
-    await flush()
-    expect(host.session.get('5k8NLHLh')?.board.cards).toHaveLength(1)
-    expect(JSON.stringify(await view.render())).not.toContain('Stale card')
-  },
-)
+test.each(['board-change', 'dispose'])('late card creation after %s cannot change the current board', async (action) => {
+  const host = createHost()
+  const pending = Promise.withResolvers<Awaited<ReturnType<BoardHost['createCard']>>>()
+  jest.mocked(host.createCard).mockReturnValue(pending.promise)
+  const view = await openBoard(host)
+  await view.handleEvent?.({ name: 'board-add:todo', type: 'click' })
+  await view.handleEvent?.({
+    name: 'board-card-title',
+    type: 'input',
+    value: 'Stale card',
+  })
+  await view.handleEvent?.({ name: 'board-create-card', type: 'submit' })
+  if (action === 'dispose') view.dispose?.()
+  else await view.handleEvent?.({ name: action, type: 'click' })
+  expect(jest.mocked(host.createCard).mock.calls[0]?.[2].aborted).toBe(true)
+  pending.resolve({
+    desc: '',
+    id: 'stale',
+    idList: 'todo',
+    name: 'Stale card',
+    pos: 2,
+  })
+  await flush()
+  expect(host.session.get('5k8NLHLh')?.board.cards).toHaveLength(1)
+  expect(JSON.stringify(await view.render())).not.toContain('Stale card')
+})
 
 test('newly created cards can be edited without losing existing cards', async () => {
   const host = createHost()
@@ -1714,15 +1520,8 @@ test('newly created cards can be edited without losing existing cards', async ()
   expect(host.updateCard).not.toHaveBeenCalled()
   view.handleDialogKeyDown('Enter', 'edit-card-name', false, false)
   await flush()
-  expect(host.updateCard).toHaveBeenCalledWith(
-    'new',
-    'Edited new task',
-    '',
-    expect.any(AbortSignal),
-  )
-  expect(
-    host.session.get('5k8NLHLh')?.board.cards.map((card) => card.name),
-  ).toEqual(['A task', 'Edited new task'])
+  expect(host.updateCard).toHaveBeenCalledWith('new', 'Edited new task', '', expect.any(AbortSignal))
+  expect(host.session.get('5k8NLHLh')?.board.cards.map((card) => card.name)).toEqual(['A task', 'Edited new task'])
 })
 
 test('pressing Enter in the card title saves once and moves focus to the card dialog', async () => {
@@ -1739,15 +1538,8 @@ test('pressing Enter in the card title saves once and moves focus to the card di
   view.handleDialogKeyDown('Enter', 'edit-card-name', false, false)
   await flush()
   expect(host.updateCard).toHaveBeenCalledTimes(1)
-  expect(host.updateCard).toHaveBeenCalledWith(
-    'one',
-    'Renamed by Enter',
-    expect.anything(),
-    expect.anything(),
-  )
-  expect(view.renderFocus?.(previous, view.getContext?.() || {})).toBe(
-    '[role="dialog"]',
-  )
+  expect(host.updateCard).toHaveBeenCalledWith('one', 'Renamed by Enter', expect.anything(), expect.anything())
+  expect(view.renderFocus?.(previous, view.getContext?.() || {})).toBe('[role="dialog"]')
   await view.handleEvent?.({ name: 'edit-card-name', type: 'blur' })
   await flush()
   expect(host.updateCard).toHaveBeenCalledTimes(1)
@@ -1762,9 +1554,7 @@ test('pressing Enter in an unchanged card title still moves focus to the card di
   view.handleDialogKeyDown('Enter', 'edit-card-name', false, false)
   await flush()
   expect(host.updateCard).not.toHaveBeenCalled()
-  expect(view.renderFocus?.(previous, view.getContext?.() || {})).toBe(
-    '[role="dialog"]',
-  )
+  expect(view.renderFocus?.(previous, view.getContext?.() || {})).toBe('[role="dialog"]')
 })
 
 test('comments over the Trello length limit are not sent and keep the draft', async () => {
@@ -1782,9 +1572,7 @@ test('comments over the Trello length limit are not sent and keep the draft', as
   await flush()
   expect(host.addComment).not.toHaveBeenCalled()
   const dom = JSON.stringify(await view.render())
-  expect(dom).toContain(
-    'Comments can be at most 16,384 characters (this one has 16,385).',
-  )
+  expect(dom).toContain('Comments can be at most 16,384 characters (this one has 16,385).')
   expect(dom).toContain(text.slice(0, 100))
   view.dispose?.()
 })
@@ -1807,11 +1595,7 @@ test('a comment of exactly the Trello length limit is still posted', async () =>
   })
   view.handleDialogKeyDown('Enter', 'board-comment-text', true, false)
   await flush()
-  expect(host.addComment).toHaveBeenCalledWith(
-    'one',
-    text,
-    expect.any(AbortSignal),
-  )
+  expect(host.addComment).toHaveBeenCalledWith('one', text, expect.any(AbortSignal))
   view.dispose?.()
 })
 
@@ -1833,23 +1617,15 @@ test('ctrl+enter in the comment field posts the draft like the Post comment butt
   view.handleDialogKeyDown('Enter', 'board-comment-text', true, false)
   await flush()
   expect(host.addComment).toHaveBeenCalledTimes(1)
-  expect(host.addComment).toHaveBeenCalledWith(
-    'one',
-    'Thanks for the update',
-    expect.any(AbortSignal),
-  )
+  expect(host.addComment).toHaveBeenCalledWith('one', 'Thanks for the update', expect.any(AbortSignal))
   const dom = JSON.stringify(await view.render())
   expect(dom).toContain('Thanks for the update')
   expect(dom).not.toContain('"value":"Thanks for the update"')
 })
 
-const attachmentUrl = (name: string): string =>
-  `https://trello.com/1/cards/one/attachments/5f0000000000000000000001/download/${name}`
+const attachmentUrl = (name: string): string => `https://trello.com/1/cards/one/attachments/5f0000000000000000000001/download/${name}`
 
-const pasteIntoCommentAndPost = async (
-  host: BoardHost,
-  files: readonly File[],
-): Promise<void> => {
+const pasteIntoCommentAndPost = async (host: BoardHost, files: readonly File[]): Promise<void> => {
   const view = await openBoard(host)
   await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
   await flush()
@@ -1877,23 +1653,13 @@ test('pasted text and html files upload as attachments and insert links into the
   })
   const notes = new File(['hello'], 'notes.txt', { type: 'text/plain' })
   await pasteIntoCommentAndPost(host, [notes])
-  expect(host.addAttachment).toHaveBeenCalledWith(
-    'one',
-    notes,
-    expect.any(AbortSignal),
-  )
-  expect(host.addComment).toHaveBeenCalledWith(
-    'one',
-    `See \n\n[notes.txt](${attachmentUrl('notes.txt')})`,
-    expect.any(AbortSignal),
-  )
+  expect(host.addAttachment).toHaveBeenCalledWith('one', notes, expect.any(AbortSignal))
+  expect(host.addComment).toHaveBeenCalledWith('one', `See \n\n[notes.txt](${attachmentUrl('notes.txt')})`, expect.any(AbortSignal))
 })
 
 test('html files with an empty MIME type are accepted by extension', async () => {
   const host = createHost()
-  jest
-    .mocked(host.addAttachment)
-    .mockResolvedValueOnce({ name: 'page.htm', url: attachmentUrl('page.htm') })
+  jest.mocked(host.addAttachment).mockResolvedValueOnce({ name: 'page.htm', url: attachmentUrl('page.htm') })
   jest.mocked(host.addComment).mockResolvedValueOnce({
     author: 'Board member',
     date: '',
@@ -1901,16 +1667,8 @@ test('html files with an empty MIME type are accepted by extension', async () =>
   })
   const page = new File(['<p>hi</p>'], 'page.htm', { type: '' })
   await pasteIntoCommentAndPost(host, [page])
-  expect(host.addAttachment).toHaveBeenCalledWith(
-    'one',
-    page,
-    expect.any(AbortSignal),
-  )
-  expect(host.addComment).toHaveBeenCalledWith(
-    'one',
-    `See \n\n[page.htm](${attachmentUrl('page.htm')})`,
-    expect.any(AbortSignal),
-  )
+  expect(host.addAttachment).toHaveBeenCalledWith('one', page, expect.any(AbortSignal))
+  expect(host.addComment).toHaveBeenCalledWith('one', `See \n\n[page.htm](${attachmentUrl('page.htm')})`, expect.any(AbortSignal))
 })
 
 test('pasted images still insert image markdown', async () => {
@@ -1928,11 +1686,7 @@ test('pasted images still insert image markdown', async () => {
     type: 'image/png',
   })
   await pasteIntoCommentAndPost(host, [photo])
-  expect(host.addComment).toHaveBeenCalledWith(
-    'one',
-    `See \n\n![photo.png](${attachmentUrl('photo.png')})`,
-    expect.any(AbortSignal),
-  )
+  expect(host.addComment).toHaveBeenCalledWith('one', `See \n\n![photo.png](${attachmentUrl('photo.png')})`, expect.any(AbortSignal))
 })
 
 test('pasted files of unsupported types are not uploaded', async () => {
@@ -1950,8 +1704,7 @@ test('pasted files of unsupported types are not uploaded', async () => {
 
 test('plain enter, empty drafts, ime composition and in-flight posts do not submit the comment', async () => {
   const host = createHost()
-  const post =
-    Promise.withResolvers<Awaited<ReturnType<BoardHost['addComment']>>>()
+  const post = Promise.withResolvers<Awaited<ReturnType<BoardHost['addComment']>>>()
   jest.mocked(host.addComment).mockReturnValueOnce(post.promise)
   const view = await openBoard(host)
   await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
@@ -1998,19 +1751,13 @@ test('plain enter, empty drafts, ime composition and in-flight posts do not subm
 
 test('the card dialog first renders with details and its prepared description', async () => {
   const host = createHost()
-  const details =
-    Promise.withResolvers<Awaited<ReturnType<BoardHost['loadCard']>>>()
-  const preview =
-    Promise.withResolvers<
-      Awaited<ReturnType<BoardHost['renderDescriptionMarkdown']>>
-    >()
+  const details = Promise.withResolvers<Awaited<ReturnType<BoardHost['loadCard']>>>()
+  const preview = Promise.withResolvers<Awaited<ReturnType<BoardHost['renderDescriptionMarkdown']>>>()
   jest.mocked(host.loadCard).mockReturnValue(details.promise)
   jest.mocked(host.renderDescriptionMarkdown).mockReturnValue(preview.promise)
   const view = await openBoard(host)
   await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
-  expect(JSON.stringify(await view.render())).not.toContain(
-    'BoardDialogOverlay',
-  )
+  expect(JSON.stringify(await view.render())).not.toContain('BoardDialogOverlay')
 
   details.resolve({
     activities: [{ author: 'Board member', date: '', text: 'A comment' }],
@@ -2018,9 +1765,7 @@ test('the card dialog first renders with details and its prepared description', 
     desc: 'Full description',
   })
   await flush()
-  expect(JSON.stringify(await view.render())).not.toContain(
-    'BoardDialogOverlay',
-  )
+  expect(JSON.stringify(await view.render())).not.toContain('BoardDialogOverlay')
 
   preview.resolve(renderDescriptionMarkdown('Full description'))
   await flush()
@@ -2040,16 +1785,12 @@ test('failed detail loads can be retried and saving waits for complete details',
   await view.handleEvent?.({ name: 'edit-card-name', type: 'blur' })
   expect(host.updateCard).not.toHaveBeenCalled()
   await flush()
-  expect(JSON.stringify(await view.render())).toContain(
-    'Unable to load card details',
-  )
+  expect(JSON.stringify(await view.render())).toContain('Unable to load card details')
   await view.handleEvent?.({ name: 'edit-card-name', type: 'blur' })
   expect(host.updateCard).not.toHaveBeenCalled()
   await view.handleEvent?.({ name: 'board-card-details-retry', type: 'click' })
   await flush()
-  expect(JSON.stringify(await view.render())).not.toContain(
-    'Unable to load card details',
-  )
+  expect(JSON.stringify(await view.render())).not.toContain('Unable to load card details')
   await view.handleEvent?.({
     name: 'edit-card-name',
     type: 'input',
@@ -2057,12 +1798,7 @@ test('failed detail loads can be retried and saving waits for complete details',
   })
   await view.handleEvent?.({ name: 'edit-card-name', type: 'blur' })
   await flush()
-  expect(host.updateCard).toHaveBeenCalledWith(
-    'one',
-    'Renamed',
-    'Details',
-    expect.anything(),
-  )
+  expect(host.updateCard).toHaveBeenCalledWith('one', 'Renamed', 'Details', expect.anything())
 })
 
 test('a late detail response cannot replace the next card or reopen a closed dialog', async () => {
@@ -2086,29 +1822,21 @@ test('a late detail response cannot replace the next card or reopen a closed dia
   expect(dom).toContain('Details')
   expect(dom).not.toContain('Stale details')
   await view.handleEvent?.({ name: 'board-card-cancel', type: 'click' })
-  expect(JSON.stringify(await view.render())).not.toContain(
-    'BoardDialogOverlay',
-  )
+  expect(JSON.stringify(await view.render())).not.toContain('BoardDialogOverlay')
 })
 
 test('copies a shareable card link and retains the card dialog', async () => {
   const host = createHost()
   jest
     .mocked(host.execute)
-    .mockImplementation(async (command) =>
-      command === 'Layout.getHref'
-        ? 'https://example.test/boards/?theme=dark#5k8NLHLh'
-        : undefined,
-    )
+    .mockImplementation(async (command) => (command === 'Layout.getHref' ? 'https://example.test/boards/?theme=dark#5k8NLHLh' : undefined))
   const view = await openBoard(host)
   await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
   await flush()
   await view.handleEvent?.({ name: 'board-card-actions', type: 'click' })
   await view.handleEvent?.({ name: 'board-card-copy-link', type: 'click' })
   await flush()
-  expect(host.writeClipboardText).toHaveBeenCalledWith(
-    'https://example.test/boards/?theme=dark#5k8NLHLh/card/one',
-  )
+  expect(host.writeClipboardText).toHaveBeenCalledWith('https://example.test/boards/?theme=dark#5k8NLHLh/card/one')
   expect(JSON.stringify(await view.render())).toContain('Card link copied.')
   view.dispose?.()
 })
@@ -2125,9 +1853,7 @@ test('clicking the card dialog backdrop closes it while interior clicks preserve
   expect(JSON.stringify(await view.render())).toContain('BoardDialogOverlay')
   dialogView.handleDialogOverlayClick('BoardDialogOverlay')
   await flush()
-  expect(JSON.stringify(await view.render())).not.toContain(
-    'BoardDialogOverlay',
-  )
+  expect(JSON.stringify(await view.render())).not.toContain('BoardDialogOverlay')
   expect(host.updateCard).not.toHaveBeenCalled()
   await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
   await flush()
@@ -2147,19 +1873,13 @@ test('synchronizes the favicon for cached, refreshed and closed boards', async (
   })
   await view.handleEvent?.({ name: 'board-refresh', type: 'click' })
   await flush()
-  expect(host.execute).toHaveBeenCalledWith(
-    'WindowTitle.setFavicon',
-    'data:image/svg+xml,refreshed',
-  )
+  expect(host.execute).toHaveBeenCalledWith('WindowTitle.setFavicon', 'data:image/svg+xml,refreshed')
   jest.mocked(host.execute).mockClear()
   await view.handleEvent?.({ name: 'board-change', type: 'click' })
   expect(host.execute).toHaveBeenCalledWith('WindowTitle.setFavicon', '')
   jest.mocked(host.execute).mockClear()
   await view.handleEvent?.({ name: 'board-select:5k8NLHLh', type: 'click' })
-  expect(host.execute).toHaveBeenCalledWith(
-    'WindowTitle.setFavicon',
-    'data:image/svg+xml,refreshed',
-  )
+  expect(host.execute).toHaveBeenCalledWith('WindowTitle.setFavicon', 'data:image/svg+xml,refreshed')
   jest.mocked(host.execute).mockClear()
   view.dispose?.()
   await flush()
@@ -2169,13 +1889,8 @@ test('synchronizes the favicon for cached, refreshed and closed boards', async (
 test('an old workspace-title lookup cannot clear a reopened board favicon', async () => {
   const host = createHost()
   const icon = 'data:image/svg+xml,current'
-  const { promise: workspace, resolve: resolveWorkspace } =
-    Promise.withResolvers<string>()
-  jest
-    .mocked(host.execute)
-    .mockImplementation(async (command) =>
-      command === 'Workspace.getPath' ? workspace : undefined,
-    )
+  const { promise: workspace, resolve: resolveWorkspace } = Promise.withResolvers<string>()
+  jest.mocked(host.execute).mockImplementation(async (command) => (command === 'Workspace.getPath' ? workspace : undefined))
   jest.mocked(host.read).mockResolvedValue(['5k8NLHLh'])
   host.session.set('5k8NLHLh', { board: { ...board, faviconUrl: icon } })
   const first = await createInstance(createContext(), host)
@@ -2184,114 +1899,90 @@ test('an old workspace-title lookup cannot clear a reopened board favicon', asyn
   const reopened = await createInstance(createContext(), host)
   resolveWorkspace('/workspace')
   await flush()
-  const faviconCalls = jest
-    .mocked(host.execute)
-    .mock.calls.filter(
-      (call: readonly unknown[]) => call[0] === 'WindowTitle.setFavicon',
-    )
+  const faviconCalls = jest.mocked(host.execute).mock.calls.filter((call: readonly unknown[]) => call[0] === 'WindowTitle.setFavicon')
   expect(faviconCalls.at(-1)?.[1]).toBe(icon)
   reopened.dispose?.()
   await flush()
 })
 
-test.each(['authorization', 'search'])(
-  'clears a departed board favicon when %s loading fails',
-  async (action) => {
-    const host = createHost()
-    const icon = 'data:image/svg+xml,previous'
-    jest.mocked(host.read).mockResolvedValue(['5k8NLHLh'])
-    host.session.set('5k8NLHLh', { board: { ...board, faviconUrl: icon } })
-    const view = await createInstance(createContext(), host)
-    try {
-      jest.mocked(host.load).mockRejectedValue(
-        new TrelloError({
-          code: 'TRELLO_CONNECTION_REQUIRED',
-          message: 'Reconnect Trello.',
-        }),
-      )
-      if (action === 'search') {
-        jest.mocked(host.search).mockResolvedValue([
-          {
-            boardId: '12345678',
-            id: '507f1f77bcf86cd799439011',
-            kind: 'card',
-            name: 'Task',
-          },
-        ])
-        await view.handleEvent?.({
-          name: 'board-search',
-          type: 'input',
-          value: 'Task',
-        })
-        await new Promise((resolve) => setTimeout(resolve, 300))
-        await flush()
-        await view.handleEvent?.({
-          name: 'board-search-card:507f1f77bcf86cd799439011',
-          type: 'click',
-        })
-      } else {
-        await view.handleEvent?.({ name: 'board-refresh', type: 'click' })
-      }
+test.each(['authorization', 'search'])('clears a departed board favicon when %s loading fails', async (action) => {
+  const host = createHost()
+  const icon = 'data:image/svg+xml,previous'
+  jest.mocked(host.read).mockResolvedValue(['5k8NLHLh'])
+  host.session.set('5k8NLHLh', { board: { ...board, faviconUrl: icon } })
+  const view = await createInstance(createContext(), host)
+  try {
+    jest.mocked(host.load).mockRejectedValue(
+      new TrelloError({
+        code: 'TRELLO_CONNECTION_REQUIRED',
+        message: 'Reconnect Trello.',
+      }),
+    )
+    if (action === 'search') {
+      jest.mocked(host.search).mockResolvedValue([
+        {
+          boardId: '12345678',
+          id: '507f1f77bcf86cd799439011',
+          kind: 'card',
+          name: 'Task',
+        },
+      ])
+      await view.handleEvent?.({
+        name: 'board-search',
+        type: 'input',
+        value: 'Task',
+      })
+      await new Promise((resolve) => setTimeout(resolve, 300))
       await flush()
-      const faviconCalls = jest
-        .mocked(host.execute)
-        .mock.calls.filter(
-          (call: readonly unknown[]) => call[0] === 'WindowTitle.setFavicon',
-        )
-      expect(faviconCalls.at(-1)?.[1]).toBe('')
-    } finally {
-      view.dispose?.()
-      await flush()
+      await view.handleEvent?.({
+        name: 'board-search-card:507f1f77bcf86cd799439011',
+        type: 'click',
+      })
+    } else {
+      await view.handleEvent?.({ name: 'board-refresh', type: 'click' })
     }
-  },
-)
+    await flush()
+    const faviconCalls = jest.mocked(host.execute).mock.calls.filter((call: readonly unknown[]) => call[0] === 'WindowTitle.setFavicon')
+    expect(faviconCalls.at(-1)?.[1]).toBe('')
+  } finally {
+    view.dispose?.()
+    await flush()
+  }
+})
 
-test.each(['complete', 'leave'])(
-  'renders before the favicon photo finishes and handles %s',
-  async (action) => {
-    const host = createHost()
-    const pending = Promise.withResolvers<string>()
-    const colorIcon = 'data:image/svg+xml,color'
-    const photoIcon = 'data:image/svg+xml,photo'
-    jest.mocked(host.createFavicon).mockReturnValue(pending.promise)
-    jest.mocked(host.load).mockResolvedValue({
-      ...board,
-      faviconBackground: { image: 'https://backgrounds.test/photo.png' },
-      faviconUrl: colorIcon,
-    })
-    const view = await createInstance(createContext(), host)
-    try {
-      await flush()
-      await view.handleEvent?.({ name: 'board-provider:trello', type: 'click' })
-      await flush()
-      await view.handleEvent?.({ name: 'board-select:5k8NLHLh', type: 'click' })
-      await flush()
-      expect(JSON.stringify(await view.render())).toContain('A task')
-      expect(host.createFavicon).toHaveBeenCalledTimes(1)
-      expect(host.execute).toHaveBeenCalledWith(
-        'WindowTitle.setFavicon',
-        colorIcon,
-      )
-      if (action === 'leave')
-        await view.handleEvent?.({ name: 'board-change', type: 'click' })
-      pending.resolve(photoIcon)
-      await flush()
-      const calls = jest
-        .mocked(host.execute)
-        .mock.calls.filter(
-          (call: readonly unknown[]) => call[0] === 'WindowTitle.setFavicon',
-        )
-      expect(calls.at(-1)?.[1]).toBe(action === 'leave' ? '' : photoIcon)
-      expect(host.session.get('5k8NLHLh')?.board.faviconUrl).toBe(
-        action === 'leave' ? colorIcon : photoIcon,
-      )
-    } finally {
-      view.dispose?.()
-      pending.resolve(photoIcon)
-      await flush()
-    }
-  },
-)
+test.each(['complete', 'leave'])('renders before the favicon photo finishes and handles %s', async (action) => {
+  const host = createHost()
+  const pending = Promise.withResolvers<string>()
+  const colorIcon = 'data:image/svg+xml,color'
+  const photoIcon = 'data:image/svg+xml,photo'
+  jest.mocked(host.createFavicon).mockReturnValue(pending.promise)
+  jest.mocked(host.load).mockResolvedValue({
+    ...board,
+    faviconBackground: { image: 'https://backgrounds.test/photo.png' },
+    faviconUrl: colorIcon,
+  })
+  const view = await createInstance(createContext(), host)
+  try {
+    await flush()
+    await view.handleEvent?.({ name: 'board-provider:trello', type: 'click' })
+    await flush()
+    await view.handleEvent?.({ name: 'board-select:5k8NLHLh', type: 'click' })
+    await flush()
+    expect(JSON.stringify(await view.render())).toContain('A task')
+    expect(host.createFavicon).toHaveBeenCalledTimes(1)
+    expect(host.execute).toHaveBeenCalledWith('WindowTitle.setFavicon', colorIcon)
+    if (action === 'leave') await view.handleEvent?.({ name: 'board-change', type: 'click' })
+    pending.resolve(photoIcon)
+    await flush()
+    const calls = jest.mocked(host.execute).mock.calls.filter((call: readonly unknown[]) => call[0] === 'WindowTitle.setFavicon')
+    expect(calls.at(-1)?.[1]).toBe(action === 'leave' ? '' : photoIcon)
+    expect(host.session.get('5k8NLHLh')?.board.faviconUrl).toBe(action === 'leave' ? colorIcon : photoIcon)
+  } finally {
+    view.dispose?.()
+    pending.resolve(photoIcon)
+    await flush()
+  }
+})
 
 test('restores the description caret once after inserting a pasted image', async () => {
   const host = createHost()
@@ -2311,28 +2002,18 @@ test('restores the description caret once after inserting a pasted image', async
   await flush()
   await flush()
   const caret = `![photo.png](${attachmentUrl('photo.png')})`.length
-  expect(view.renderSelections?.()).toEqual([
-    { end: caret, name: 'edit-card-desc', start: caret },
-  ])
+  expect(view.renderSelections?.()).toEqual([{ end: caret, name: 'edit-card-desc', start: caret }])
   expect(view.renderSelections?.()).toEqual([])
 })
 
 test('the card detail host reads the optimistic image upload preference', async () => {
   const host = createHost()
-  jest
-    .mocked(host.read)
-    .mockImplementation(async (key) =>
-      key === 'chat2.optimisticImageUpload' ? false : [],
-    )
+  jest.mocked(host.read).mockImplementation(async (key) => (key === 'chat2.optimisticImageUpload' ? false : []))
   const detailHosts: CardDetailHost[] = []
-  const view = await createBoardInstance(
-    createContext(),
-    host,
-    (cardDetailHost) => {
-      detailHosts.push(cardDetailHost)
-      return createCardDetail(cardDetailHost)
-    },
-  )
+  const view = await createBoardInstance(createContext(), host, (cardDetailHost) => {
+    detailHosts.push(cardDetailHost)
+    return createCardDetail(cardDetailHost)
+  })
   await view.handleEvent?.({
     name: 'board-id',
     type: 'input',
