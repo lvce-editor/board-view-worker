@@ -2024,30 +2024,36 @@ export const testBoardSelection = async (browser: Browser, baseUrl: string): Pro
     // one after the loading check below removes it.
     await page.evaluate(() => caches.delete('builtin.board-view.board-snapshots-v1'))
     const boardsTab = page.getByRole('tab', { exact: true, name: 'Boards' })
-    const openEngineering = page.getByRole('button', { exact: true, name: 'Open Engineering' })
-    // Clicking the selected tab closes the side bar, so read the tab again
-    // before each click instead of acting on one early reading.
+    const pickerView = page.locator('.BoardView')
+    const describePicker = async (): Promise<unknown> => ({
+      discoveryLoads: discoveryLoads.length,
+      tabs: await page.getByRole('tab').evaluateAll((tabs) => tabs.map((tab) => `${tab.getAttribute('title')}=${tab.getAttribute('aria-selected')}`)),
+      tiles: await page.locator('.BoardTileName').allTextContents(),
+      view: await pickerView.allInnerTexts(),
+    })
+    // The activity bar can still show Explorer after the layout has restored
+    // the Boards side bar. Clicking Boards then hides the side bar while the
+    // tab becomes selected, so wait for the view itself and click again.
     for (let attempt = 1; ; attempt++) {
-      if ((await boardsTab.getAttribute('aria-selected')) !== 'true') await boardsTab.click()
       try {
-        await openEngineering.waitFor({ timeout: 5_000 })
+        await pickerView.waitFor({ timeout: attempt === 1 ? 1_000 : 10_000 })
         break
       } catch (error) {
-        if (attempt < 6) continue
-        console.error('Board picker state:', {
-          discoveryLoads,
-          tabs: await page
-            .getByRole('tab')
-            .evaluateAll((tabs) => tabs.map((tab) => `${tab.getAttribute('aria-label') ?? tab.textContent}=${tab.getAttribute('aria-selected')}`)),
-          tiles: await page.locator('.BoardTileName').allTextContents(),
-          view: await page
-            .locator('.BoardView')
-            .allInnerTexts()
-            .catch(() => []),
-        })
-        await page.screenshot({ path: 'board-picker-missing.png' }).catch(() => undefined)
-        throw error
+        if (attempt === 4) {
+          console.error('Board picker state:', await describePicker())
+          await page.screenshot({ path: 'board-picker-missing.png' })
+          throw error
+        }
       }
+      await boardsTab.click()
+    }
+    const openEngineering = page.getByRole('button', { exact: true, name: 'Open Engineering' })
+    try {
+      await openEngineering.waitFor()
+    } catch (error) {
+      console.error('Board picker state:', await describePicker())
+      await page.screenshot({ path: 'board-picker-missing.png' })
+      throw error
     }
     await openEngineering.click()
 
