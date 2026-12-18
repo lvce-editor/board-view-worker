@@ -9,6 +9,40 @@ const readBoardBackground = (page: Page) =>
     return { backgroundColor, backgroundImage }
   })
 
+// Viewport changes reach the workbench layout asynchronously, so a pass for an
+// earlier size can still move elements after setViewportSize resolves.
+const waitForSettledBox = (locator: Locator, frames = 10): Promise<void> =>
+  locator.evaluate(
+    (element, requiredFrames) =>
+      new Promise<void>((resolve) => {
+        let previous = ''
+        let stableFrames = 0
+        const check = (): void => {
+          const { height, width, x, y } = element.getBoundingClientRect()
+          const box = `${x},${y},${width},${height}`
+          stableFrames = box === previous ? stableFrames + 1 : 0
+          previous = box
+          if (stableFrames >= requiredFrames) resolve()
+          else requestAnimationFrame(check)
+        }
+        requestAnimationFrame(check)
+      }),
+    frames,
+  )
+
+// Summarizes why an element is hidden, for timeout diagnostics.
+const describeVisibility = (element: Element): string => {
+  const parts: string[] = []
+  for (let current: Element | null = element; current && current !== document.body; current = current.parentElement) {
+    const { contentVisibility, display, visibility } = getComputedStyle(current)
+    const { height, width } = current.getBoundingClientRect()
+    parts.push(
+      `${current.tagName.toLowerCase()}.${[...current.classList].join('.')} ${display}/${visibility}/${contentVisibility} ${width}x${height}`,
+    )
+  }
+  return parts.join(' < ')
+}
+
 // Exercise the real static workbench and extension event bridge. Only the
 // authenticated backend boundary is mocked; no Trello credentials are used.
 export const testBoardSelection = async (browser: Browser, baseUrl: string): Promise<void> => {
@@ -929,6 +963,7 @@ export const testBoardSelection = async (browser: Browser, baseUrl: string): Pro
     assert.equal(await wrappedCard.locator('.BoardCardLabels').evaluate((element) => element.getBoundingClientRect().height), 28)
     await page.setViewportSize({ height: 720, width: 300 })
     assert.equal(await coverCard.evaluate((element) => getComputedStyle(element).contain), 'none')
+    await waitForSettledBox(coverCard)
     await page.setViewportSize({ height: 720, width: 1280 })
 
     const cardButton = page.getByRole('option', {
@@ -939,11 +974,42 @@ export const testBoardSelection = async (browser: Browser, baseUrl: string): Pro
     const cardDetailWorkers = (): ReturnType<typeof page.workers> =>
       page.workers().filter((worker) => new URL(worker.url()).pathname.endsWith('/cardDetailWorkerMain.js'))
     assert.equal(cardDetailWorkers().length, 0, 'Board overview leaves the card detail worker unloaded')
-    await cardButton.hover()
-    await Promise.all([
-      page.waitForRequest((request) => new URL(request.url()).pathname === '/1/cards/aaaaaaaaaaaaaaaaaaaaaaaa' && request.method() === 'GET'),
-      page.mouse.down(),
-    ])
+    // A late layout pass for the narrow viewport can move the card away from
+    // the pointer, so press only once it has settled under the pointer.
+    await cardButton.scrollIntoViewIfNeeded()
+    for (let attempt = 1; ; attempt++) {
+      await waitForSettledBox(cardButton)
+      const box = await cardButton.boundingBox()
+      assert.ok(box)
+      const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+      await page.mouse.move(point.x, point.y)
+      if (await cardButton.evaluate((element, { x, y }) => element.contains(document.elementFromPoint(x, y)), point)) break
+      assert.ok(attempt < 5, `The card stays under the pointer, ${JSON.stringify(box)}`)
+    }
+    await page.evaluate(() => {
+      document.addEventListener(
+        'pointerdown',
+        (event) => {
+          const target = event.target instanceof Element ? event.target : undefined
+          ;(globalThis as typeof globalThis & { cardPointerDownTarget?: string }).cardPointerDownTarget =
+            `${target?.closest('[name]')?.getAttribute('name')} at ${event.clientX},${event.clientY}`
+        },
+        { capture: true, once: true },
+      )
+    })
+    try {
+      await Promise.all([
+        page.waitForRequest((request) => new URL(request.url()).pathname === '/1/cards/aaaaaaaaaaaaaaaaaaaaaaaa' && request.method() === 'GET'),
+        page.mouse.down(),
+      ])
+    } catch (error) {
+      console.error('Card pointerdown state:', {
+        board: await page.locator('.BoardView').evaluate((element) => element.querySelector('.BoardStatus, .BoardError')?.textContent ?? 'idle'),
+        box: await cardButton.boundingBox(),
+        target: await page.evaluate(() => (globalThis as typeof globalThis & { cardPointerDownTarget?: string }).cardPointerDownTarget),
+      })
+      throw error
+    }
     assert.equal(await dialog.count(), 0, 'Pointerdown only starts loading')
     assert.equal(cardDetailWorkers().length, 0, 'Pointerdown only prefetches card data')
     assert.equal(await page.getByText('Loading card details…').count(), 0)
@@ -961,7 +1027,14 @@ export const testBoardSelection = async (browser: Browser, baseUrl: string): Pro
     assert.equal(dialogBeforeDetails, 0)
     assert.equal(dialogBeforeImage, 0)
     await dialog.getByText('Please review the attached design.', { exact: true }).waitFor()
-    await dialog.getByRole('heading', { name: 'Card notes' }).waitFor()
+    const notesHeading = dialog.getByRole('heading', { name: 'Card notes' })
+    try {
+      await notesHeading.waitFor()
+    } catch (error) {
+      console.error('Card notes heading state:', page.viewportSize(), await notesHeading.evaluate(describeVisibility).catch(String))
+      await page.screenshot({ path: 'card-notes-hidden.png' }).catch(() => undefined)
+      throw error
+    }
     const [detailWorker] = cardDetailWorkers()
     assert.ok(detailWorker, 'Opening a card launches the detail worker')
     await dialog.getByText('A detailed description', { exact: false }).waitFor()
@@ -1947,31 +2020,63 @@ export const testBoardSelection = async (browser: Browser, baseUrl: string): Pro
     holdRevalidation = false
     const homeUrl = new URL('?test-board-route=retained', baseUrl)
     await page.goto(homeUrl.href)
+    // Open the board without a snapshot, so no background refresh can write
+    // one after the loading check below removes it.
+    await page.evaluate(() => caches.delete('builtin.board-view.board-snapshots-v1'))
     const boardsTab = page.getByRole('tab', { exact: true, name: 'Boards' })
-    if ((await boardsTab.getAttribute('aria-selected')) !== 'true') await boardsTab.click()
-    await page.getByRole('button', { exact: true, name: 'Open Engineering' }).click()
+    const openEngineering = page.getByRole('button', { exact: true, name: 'Open Engineering' })
+    // Clicking the selected tab closes the side bar, so read the tab again
+    // before each click instead of acting on one early reading.
+    for (let attempt = 1; ; attempt++) {
+      if ((await boardsTab.getAttribute('aria-selected')) !== 'true') await boardsTab.click()
+      try {
+        await openEngineering.waitFor({ timeout: 5_000 })
+        break
+      } catch (error) {
+        if (attempt < 6) continue
+        console.error('Board picker state:', {
+          discoveryLoads,
+          tabs: await page
+            .getByRole('tab')
+            .evaluateAll((tabs) => tabs.map((tab) => `${tab.getAttribute('aria-label') ?? tab.textContent}=${tab.getAttribute('aria-selected')}`)),
+          tiles: await page.locator('.BoardTileName').allTextContents(),
+          view: await page
+            .locator('.BoardView')
+            .allInnerTexts()
+            .catch(() => []),
+        })
+        await page.screenshot({ path: 'board-picker-missing.png' }).catch(() => undefined)
+        throw error
+      }
+    }
+    await openEngineering.click()
 
     const homeBoardUrl = new URL('boards/', baseUrl)
     homeBoardUrl.search = homeUrl.search
     homeBoardUrl.hash = '#22222222'
     await page.waitForURL(homeBoardUrl.href)
-    await page.evaluate(() => caches.delete('builtin.board-view.board-snapshots-v1'))
-    // Record when the board view and its loading status first render.
+    // The board was loaded from the network, which stores its snapshot before rendering it.
+    await cardButton.waitFor()
+    // Record the order in which the board view, the delayed status placeholder
+    // and the loading status render. The snapshot is removed before the page
+    // starts, after any write from the previous page.
     await page.addInitScript(() => {
       if (!sessionStorage.getItem('boardLoadingProbe')) return
       sessionStorage.removeItem('boardLoadingProbe')
+      void caches.delete('builtin.board-view.board-snapshots-v1')
       const probe = globalThis as typeof globalThis & {
-        boardStatusShownAt?: number
-        boardViewShownAt?: number
+        boardLoadingRenders?: string[]
       }
+      const renders: string[] = []
+      probe.boardLoadingRenders = renders
       const observer = new MutationObserver(() => {
-        if (!probe.boardViewShownAt && document.querySelector('.BoardView')) probe.boardViewShownAt = performance.now()
-        if (document.querySelector('.BoardStatus')) {
-          probe.boardStatusShownAt = performance.now()
-          observer.disconnect()
-        }
+        const rendered = ['BoardView', 'BoardStatusPlaceholder', 'BoardStatus']
+          .filter((className) => document.querySelector(`.${className}`))
+          .join(' ')
+        if (rendered !== renders.at(-1)) renders.push(rendered)
+        if (document.querySelector('.BoardStatus')) observer.disconnect()
       })
-      observer.observe(document, { childList: true, subtree: true })
+      observer.observe(document, { attributeFilter: ['class'], attributes: true, childList: true, subtree: true })
     })
     await page.evaluate(() => sessionStorage.setItem('boardLoadingProbe', '1'))
     const initialBoard = Promise.withResolvers<void>()
@@ -1979,14 +2084,16 @@ export const testBoardSelection = async (browser: Browser, baseUrl: string): Pro
     try {
       await page.reload()
       await page.locator('.BoardStatus').filter({ hasText: 'Loading…' }).waitFor()
-      const loadingStatusDelay = await page.evaluate(() => {
-        const { boardStatusShownAt, boardViewShownAt } = globalThis as typeof globalThis & {
-          boardStatusShownAt?: number
-          boardViewShownAt?: number
-        }
-        return Number(boardStatusShownAt) - Number(boardViewShownAt)
-      })
-      assert.ok(loadingStatusDelay >= 400, `Slow board loads delay the loading status, got ${loadingStatusDelay}ms`)
+      // The delay itself is covered by unit tests with fake timers. Wall-clock
+      // gaps measured in the DOM include variable render latency.
+      const loadingRenders = await page.evaluate(
+        () => (globalThis as typeof globalThis & { boardLoadingRenders?: string[] }).boardLoadingRenders ?? [],
+      )
+      const statusRender = loadingRenders.findIndex((rendered) => rendered.split(' ').includes('BoardStatus'))
+      assert.ok(
+        loadingRenders.slice(0, statusRender).some((rendered) => rendered === 'BoardView BoardStatusPlaceholder'),
+        `Slow board loads delay the loading status, rendered ${JSON.stringify(loadingRenders)}`,
+      )
       assert.equal(await page.getByRole('button', { exact: true, name: 'Connect Trello' }).count(), 0)
     } finally {
       pendingInitialBoard = undefined
