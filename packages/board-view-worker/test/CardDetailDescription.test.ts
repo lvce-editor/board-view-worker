@@ -106,7 +106,7 @@ test('typing in the description never patches the textarea value', async () => {
   await input('Det tails')
   await input('Det extra tails')
   const typed = lastDialog()
-  expect(getValuePatches(opened, typed)).toEqual([])
+  expect(getValuePatches(opened, typed)).toStrictEqual([])
 })
 
 test('a background refresh keeps the description draft and caret', async () => {
@@ -119,7 +119,7 @@ test('a background refresh keeps the description draft and caret', async () => {
     lists: [{ id: 'todo', name: 'Todo', pos: 1 }],
     type: 'refresh',
   })
-  expect(getValuePatches(opened, lastDialog())).toEqual([])
+  expect(getValuePatches(opened, lastDialog())).toStrictEqual([])
   await dispatch({
     event: { name: 'board-description-edit', type: 'click' },
     type: 'event',
@@ -147,16 +147,16 @@ test('an image pasted while typing is inserted at the pasted position', async ()
   // Keep typing while the upload is running.
   await input('Hello world, and more')
   await input('Oh, Hello world, and more')
-  expect(getValuePatches(beforePaste, lastDialog())).toEqual([])
+  expect(getValuePatches(beforePaste, lastDialog())).toStrictEqual([])
   const uploading = lastDialog()
   upload.resolve({ name: 'photo.png', url: 'https://trello.test/photo.png' })
   await flush()
   await flush()
   const expected = 'Oh, Hello\n\n![photo.png](https://trello.test/photo.png)\n\n world, and more'
   expect(getDescriptionValue(lastDialog())).toBe(expected)
-  expect(getValuePatches(uploading, lastDialog())).toEqual([expect.objectContaining({ key: 'value', value: expected })])
+  expect(getValuePatches(uploading, lastDialog())).toStrictEqual([expect.objectContaining({ key: 'value', value: expected })])
   // The caret stays after the text typed last instead of moving to the end.
-  expect(lastSelection()).toEqual({
+  expect(lastSelection()).toStrictEqual({
     end: 'Oh, '.length,
     name: 'edit-card-desc',
     start: 'Oh, '.length,
@@ -179,7 +179,7 @@ test('the caret follows an image inserted at the pasted position', async () => {
   })
   await flush()
   const caret = 'Hello\n\n![photo.png](https://trello.test/photo.png)'.length
-  expect(lastSelection()).toEqual({
+  expect(lastSelection()).toStrictEqual({
     end: caret,
     name: 'edit-card-desc',
     start: caret,
@@ -203,7 +203,7 @@ test('the caret follows typing after the pasted position', async () => {
   await flush()
   await flush()
   const caret = 'Hello\n\n![photo.png](https://trello.test/photo.png)\n\n there'.length
-  expect(lastSelection()).toEqual({
+  expect(lastSelection()).toStrictEqual({
     end: caret,
     name: 'edit-card-desc',
     start: caret,
@@ -214,22 +214,22 @@ test('maps a pasted selection through edits made during an upload', () => {
   const selection = { end: 5, start: 5 }
   expect(mapTextSelection('Hello world', 'Hello world', selection)).toBe(selection)
   // Typing after the selection keeps it.
-  expect(mapTextSelection('Hello world', 'Hello world!', selection)).toEqual({
+  expect(mapTextSelection('Hello world', 'Hello world!', selection)).toStrictEqual({
     end: 5,
     start: 5,
   })
   // Typing at the pasted caret keeps the image before the new text.
-  expect(mapTextSelection('Hello world', 'Hello, world', selection)).toEqual({
+  expect(mapTextSelection('Hello world', 'Hello, world', selection)).toStrictEqual({
     end: 5,
     start: 5,
   })
   // Typing before the selection shifts it.
-  expect(mapTextSelection('Hello world', 'Oh Hello world', selection)).toEqual({
+  expect(mapTextSelection('Hello world', 'Oh Hello world', selection)).toStrictEqual({
     end: 8,
     start: 8,
   })
   // Typing over a selected range inserts after the typed replacement.
-  expect(mapTextSelection('Replace this text', 'New text', { end: 12, start: 0 })).toEqual({ end: 3, start: 3 })
+  expect(mapTextSelection('Replace this text', 'New text', { end: 12, start: 0 })).toStrictEqual({ end: 3, start: 3 })
 })
 
 const imageFile = (name: string): File => new File([new Uint8Array([1])], name, { type: 'image/png' })
@@ -274,7 +274,7 @@ test('the optimistic placeholder keeps text typed during the upload', async () =
   await flush()
   expect(getDescriptionValue(lastDialog())).toBe(`Oh, Hello\n\n![photo.png](${photoUrl})\n\n world`)
   // The caret stays where the user is typing, before the replaced placeholder.
-  expect(lastSelection()).toEqual({
+  expect(lastSelection()).toStrictEqual({
     end: 'Oh, '.length,
     name: 'edit-card-desc',
     start: 'Oh, '.length,

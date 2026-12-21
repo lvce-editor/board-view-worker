@@ -3,10 +3,14 @@ import { renderDescriptionMarkdown } from './parts/BoardView/DescriptionMarkdown
 
 const globalScope = globalThis as typeof globalThis & { rpc?: unknown }
 
-if (!globalScope.rpc) {
-  globalScope.rpc = await WebWorkerRpcClient.create({
-    commandMap: {
-      'BoardDescriptionMarkdown.render': renderDescriptionMarkdown,
-    },
-  })
+const main = async (): Promise<void> => {
+  if (!globalScope.rpc) {
+    globalScope.rpc = await WebWorkerRpcClient.create({
+      commandMap: {
+        'BoardDescriptionMarkdown.render': renderDescriptionMarkdown,
+      },
+    })
+  }
 }
+
+main()

@@ -5,6 +5,7 @@ export const cardActions = 'Card actions'
 export const cardDetails = 'Card details'
 export const cardList = 'Card list'
 export const cardTitle = 'Card title'
+export const cardsIn = (listName: string): string => `Cards in ${listName}`
 export const commentsAndActivity = 'Comments and activity'
 export const description = 'Description'
 export const enterACardTitle = 'Enter a card title'

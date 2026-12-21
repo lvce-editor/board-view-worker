@@ -14,5 +14,9 @@ const showIdeLayout = async (): Promise<void> => {
   }
 }
 
-await activate()
-registerCommand({ execute: showIdeLayout, id: 'chat2.showIdeLayout' })
+const main = async (): Promise<void> => {
+  await activate()
+  registerCommand({ execute: showIdeLayout, id: 'chat2.showIdeLayout' })
+}
+
+main()

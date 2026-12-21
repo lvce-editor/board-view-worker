@@ -152,7 +152,7 @@ test('polls the open board, recovers from failure and discards a response after 
     await jest.advanceTimersByTimeAsync(15_000)
     expect(host.session.get(id)?.board).toBe(board)
     await jest.advanceTimersByTimeAsync(15_000)
-    expect(host.session.get(id)?.board.cards[0]).toEqual(updated.cards[0])
+    expect(host.session.get(id)?.board.cards[0]).toStrictEqual(updated.cards[0])
     expect(JSON.stringify(await view.render())).toContain('External edit')
     await jest.advanceTimersByTimeAsync(15_000)
     const signal = jest.mocked(host.load).mock.lastCall?.[1]
@@ -160,7 +160,7 @@ test('polls the open board, recovers from failure and discards a response after 
     expect(signal?.aborted).toBe(true)
     pending.resolve(board)
     await jest.advanceTimersByTimeAsync(30_000)
-    expect(host.session.get(id)?.board.cards[0]).toEqual(updated.cards[0])
+    expect(host.session.get(id)?.board.cards[0]).toStrictEqual(updated.cards[0])
     expect(host.load).toHaveBeenCalledTimes(3)
   } finally {
     jest.useRealTimers()
@@ -495,7 +495,7 @@ test('stale completion and disposed requests cannot replace current state', asyn
   await flush()
   expect(JSON.stringify(await view.render())).toContain('Current')
   expect(JSON.stringify(await view.render())).not.toContain('Stale')
-  expect(jest.mocked(host.write).mock.calls).toEqual([
+  expect(jest.mocked(host.write).mock.calls).toStrictEqual([
     ['chat2.connectedBoardIds', ['22222222']],
     ['chat2.connectedBoardNames', { '22222222': 'Current' }],
   ])
@@ -603,8 +603,8 @@ test('groups cards without dropping empty columns', () => {
   expect(JSON.stringify(dom)).toContain('A task')
   const readColumnText = (className: string): readonly (string | undefined)[] =>
     dom.flatMap((node, index) => (node.className === className ? [dom[index + 1].text] : []))
-  expect(readColumnText('BoardColumnTitle')).toEqual(['Todo', 'Empty'])
-  expect(readColumnText('BoardColumnCount')).toEqual(['2', '0'])
+  expect(readColumnText('BoardColumnTitle')).toStrictEqual(['Todo', 'Empty'])
+  expect(readColumnText('BoardColumnCount')).toStrictEqual(['2', '0'])
 })
 
 test('saves a title on blur and updates the board after Trello confirms', async () => {
@@ -1521,7 +1521,7 @@ test('newly created cards can be edited without losing existing cards', async ()
   view.handleDialogKeyDown('Enter', 'edit-card-name', false, false)
   await flush()
   expect(host.updateCard).toHaveBeenCalledWith('new', 'Edited new task', '', expect.any(AbortSignal))
-  expect(host.session.get('5k8NLHLh')?.board.cards.map((card) => card.name)).toEqual(['A task', 'Edited new task'])
+  expect(host.session.get('5k8NLHLh')?.board.cards.map((card) => card.name)).toStrictEqual(['A task', 'Edited new task'])
 })
 
 test('pressing Enter in the card title saves once and moves focus to the card dialog', async () => {
@@ -1997,13 +1997,13 @@ test('restores the description caret once after inserting a pasted image', async
   await view.handleEvent?.({ name: 'board-card:one', type: 'click' })
   await flush()
   await view.handleEvent?.({ name: 'board-description-edit', type: 'click' })
-  expect(view.renderSelections?.()).toEqual([])
+  expect(view.renderSelections?.()).toStrictEqual([])
   view.handleCardPaste([photo], 'edit-card-desc', 0, 0)
   await flush()
   await flush()
   const caret = `![photo.png](${attachmentUrl('photo.png')})`.length
-  expect(view.renderSelections?.()).toEqual([{ end: caret, name: 'edit-card-desc', start: caret }])
-  expect(view.renderSelections?.()).toEqual([])
+  expect(view.renderSelections?.()).toStrictEqual([{ end: caret, name: 'edit-card-desc', start: caret }])
+  expect(view.renderSelections?.()).toStrictEqual([])
 })
 
 test('the card detail host reads the optimistic image upload preference', async () => {
