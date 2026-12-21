@@ -90,16 +90,16 @@ test('loads board cards and cover links through the authenticated backend', asyn
     backgroundGradient: 'linear-gradient(135deg, #a82be0, #ff58b0)',
   })
   expect(decodeURIComponent(result.faviconUrl || '')).toContain('stop-color="#a82be0"')
-  expect(result.lists.map((list) => list.name)).toEqual(['Now', 'Later'])
-  expect(result.cards.map((card) => card.name)).toEqual(['First', 'Second', 'Cover', 'No cover'])
-  expect(result.cards.find((card) => card.name === 'Cover')?.coverImage).toEqual({
+  expect(result.lists.map((list) => list.name)).toStrictEqual(['Now', 'Later'])
+  expect(result.cards.map((card) => card.name)).toStrictEqual(['First', 'Second', 'Cover', 'No cover'])
+  expect(result.cards.find((card) => card.name === 'Cover')?.coverImage).toStrictEqual({
     attachmentId: '507f1f77bcf86cd799439013',
     expiresAt: 900_000,
     grant: 'https://backend.test:grant',
     url: 'https://backend.test/auth/trello/covers/image/nonce.tag.ticket',
   })
   expect(result.cards.find((card) => card.name === 'No cover')?.coverImage).toBeUndefined()
-  expect(result.cards.find((card) => card.name === 'Cover')?.labels).toEqual([
+  expect(result.cards.find((card) => card.name === 'Cover')?.labels).toStrictEqual([
     { color: 'yellow', id: 'label-yellow', name: 'In progress' },
     { color: 'red', id: 'label-red', name: 'Urgent' },
     { color: 'unknown', id: 'label-other', name: 'Other' },
@@ -137,7 +137,7 @@ test('searches accessible Trello boards and cards with validated board ownership
     }),
   ])
   const client = createTrelloClient(configuration, request)
-  await expect(client.search('chat', new AbortController().signal)).resolves.toEqual([
+  await expect(client.search('chat', new AbortController().signal)).resolves.toStrictEqual([
     { id: '5k8NLHLh', kind: 'board', name: 'Work' },
     {
       boardId: '12345678',
@@ -308,7 +308,7 @@ test('supports status, launching consent, and disconnect without Trello credenti
     .mockResolvedValueOnce(new Response(null, { status: 204 }))
   const client = createTrelloClient(configuration, request)
   const { signal } = new AbortController()
-  expect(await client.status(signal)).toEqual({
+  expect(await client.status(signal)).toStrictEqual({
     configured: true,
     connected: true,
   })
@@ -359,7 +359,7 @@ test('discovers board names and background preferences directly from Trello', as
     }),
   ])
   const client = createTrelloClient(configuration, request)
-  expect(await client.boards(new AbortController().signal)).toEqual([
+  expect(await client.boards(new AbortController().signal)).toStrictEqual([
     { backgroundColor: '#22a06b', id: '11111111', name: 'Alpha' },
     {
       backgroundColor: '#8b4dc8',
@@ -411,7 +411,7 @@ test('keeps cards usable when the backend has no cover preview', async () => {
       ],
     }),
   )
-  expect(result.cards).toEqual([
+  expect(result.cards).toStrictEqual([
     expect.objectContaining({
       id: '507f1f77bcf86cd799439012',
       name: 'Still usable',
@@ -423,7 +423,7 @@ test('keeps cards usable when the backend has no cover preview', async () => {
 test('accepts empty discovery and rejects malformed board lists', async () => {
   const { signal } = new AbortController()
   const emptyBoards = await createTrelloClient(configuration, boardListRequest([])).boards(signal)
-  expect(emptyBoards).toEqual([])
+  expect(emptyBoards).toStrictEqual([])
   for (const data of [{}, [{ id: '../bad', name: 'Work' }], [{ id: '11111111', name: null }]]) {
     await expect(createTrelloClient(configuration, boardListRequest(data)).boards(signal)).rejects.toMatchObject({
       details: { code: 'TRELLO_INVALID_RESPONSE' },
@@ -448,7 +448,7 @@ test('normalizes comment and attachment badges without rejecting older boards', 
     pos: index,
   }))
   const result = await loadBoard(new AbortController().signal, requestWith({ ...board, cards }))
-  expect(result.cards.map(({ attachmentCount, commentCount }) => [commentCount, attachmentCount])).toEqual([
+  expect(result.cards.map(({ attachmentCount, commentCount }) => [commentCount, attachmentCount])).toStrictEqual([
     [0, 0],
     [0, 0],
     [0, 0],
@@ -527,7 +527,7 @@ test('creates cards through the backend without provider credentials', async () 
   }
   const request = requestWith(card)
   const client = createTrelloClient(configuration, request)
-  expect(await client.createCard('todo', ' New task ', new AbortController().signal)).toEqual(card)
+  expect(await client.createCard('todo', ' New task ', new AbortController().signal)).toStrictEqual(card)
   expect(request).toHaveBeenCalledWith(
     'https://backend.test/api/integrations/trello/cards',
     expect.objectContaining({
@@ -592,7 +592,7 @@ test('loads card attachments and comments directly, discarding unsafe links and 
     }),
   ])
   const details = await createTrelloClient(configuration, request).loadCard('aaaaaaaaaaaaaaaaaaaaaaaa', new AbortController().signal)
-  expect(details).toEqual({
+  expect(details).toStrictEqual({
     activities: [
       {
         author: 'A member',
@@ -659,13 +659,13 @@ test('keeps the attachment link if its authenticated preview cannot be loaded', 
     new Response(null, { status: 404 }),
   ])
   const details = await createTrelloClient(configuration, request).loadCard(cardId, new AbortController().signal)
-  expect(details.attachments).toEqual([{ name: 'diagram.png', previewUrl, url }])
+  expect(details.attachments).toStrictEqual([{ name: 'diagram.png', previewUrl, url }])
   expect(request).toHaveBeenCalledTimes(3)
   const fallback = new URL(request.mock.calls[2]?.[0] as string)
   expect(fallback.origin).toBe('https://backend.test')
   expect(fallback.pathname).toBe('/api/integrations/trello/attachment-image')
   expect(fallback.searchParams.get('path')).toBe(previewPath)
-  expect(request.mock.calls[2]?.[1]?.headers).toEqual({
+  expect(request.mock.calls[2]?.[1]?.headers).toStrictEqual({
     Authorization: 'Bearer lvce-token',
   })
 })

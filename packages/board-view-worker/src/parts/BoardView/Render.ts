@@ -483,9 +483,10 @@ const renderToolbar = (state: BoardState): Dom.Node => {
       ? [
           boardBreadcrumbNode,
           {
+            ariaDisabled: overviewDisabled,
             className: 'BoardBreadcrumbOverview',
             name: 'board-overview',
-            ...(overviewDisabled ? { ariaDisabled: true } : { href: '#', onClick: 'handleClick' }),
+            ...(!overviewDisabled && { href: '#', onClick: 'handleClick' }),
             childCount: 1,
             type: VirtualDomElements.A,
           },
@@ -658,7 +659,7 @@ const renderCardList = (
     [
       {
         ...(activeRendered && { ariaActivedescendant: activeCardElementId }),
-        ...(hasCards && { ariaLabel: `Cards in ${listName}` }),
+        ariaLabel: UiStrings.cardsIn(listName),
         childCount: children.length,
         className: 'BoardCards',
         'data-list': listId,

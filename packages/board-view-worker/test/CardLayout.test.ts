@@ -40,7 +40,7 @@ test('renders a flat window with one spacer above and one below the cards', () =
   const bottom = rest.pop()!
   expect(top).toMatchObject({ childCount: 0, className: 'BoardCardsSpacer' })
   expect(bottom).toMatchObject({ childCount: 0, className: 'BoardCardsSpacer' })
-  expect(rest.map((node) => node.name)).toEqual(Array.from({ length: 8 }, (_, i) => `board-card:card-${38 + i}`))
+  expect(rest.map((node) => node.name)).toStrictEqual(Array.from({ length: 8 }, (_, i) => `board-card:card-${38 + i}`))
   expect(top.style).toBe(`height:${38 * step}px`)
   expect(bottom.style).toBe(`height:${(100 - 46) * step}px`)
 })
