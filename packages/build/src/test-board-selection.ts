@@ -1961,6 +1961,7 @@ export const testBoardSelection = async (browser: Browser, baseUrl: string): Pro
     rejectNextMove = true
     await cardList.selectOption({ label: 'Todo' })
     await directDialog.getByRole('alert').waitFor()
+    assert.match((await directDialog.getByRole('alert').textContent()) ?? '', /Trello returned HTTP 503 for this move/u)
     assert.equal(await selectedList.textContent(), 'Doing')
     assert.equal(await cardInDoing.count(), 1)
     await cardList.selectOption({ label: 'Todo' })
