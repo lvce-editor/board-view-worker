@@ -124,6 +124,19 @@ const cardUpdateError = (status: number): BoardError => {
   return boardError(status)
 }
 
+const cardMoveNetworkError: BoardError = {
+  code: 'TRELLO_NETWORK_ERROR',
+  message: 'The move request got no response. Check your internet connection, then drag the card again. Reload the board if its list looks wrong.',
+}
+
+const cardMoveError = (status: number): BoardError => {
+  if ([401, 403, 409].includes(status)) return boardError(status)
+  return {
+    code: 'TRELLO_MOVE_FAILED',
+    message: `Trello returned HTTP ${status} for this move. Drag the card again to retry.`,
+  }
+}
+
 const boardUrlPattern = /^(?:https:\/\/trello\.com\/b\/)([\dA-Za-z]{8})(?:\/[^?#]*)?(?:[?#].*)?$/u
 export const boardIdPattern = /^(?:[\dA-Za-z]{8}|[\da-f]{24})$/u
 const cardIdPattern = /^[\da-f]{24}$/u
@@ -1017,7 +1030,13 @@ export const createTrelloClient = (
         message: 'This card or list could not be identified. Refresh the board.',
       })
     }
-    await call(`cards/${cardId}/list/${listId}`, signal, { method: 'PUT' })
+    try {
+      await callResponse(`cards/${cardId}/list/${listId}`, signal, { mapError: cardMoveError, method: 'PUT' })
+    } catch (error) {
+      // A caller abort supersedes the move. Any other failure without an HTTP response is a transport failure.
+      if (signal.aborted || error instanceof TrelloError) throw error
+      throw new TrelloError(cardMoveNetworkError)
+    }
     await invalidateCard(cardId)
   }
   return {

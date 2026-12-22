@@ -865,6 +865,42 @@ test('failed moves restore the original list and show recoverable feedback', asy
   expect(host.session.get('5k8NLHLh')?.board.cards[0]?.idList).toBe('todo')
 })
 
+test('shows the specific move error, restores the card, and clears the error after a later successful move', async () => {
+  const host = createHost()
+  jest.mocked(host.moveCard).mockRejectedValueOnce(
+    new TrelloError({
+      code: 'TRELLO_NETWORK_ERROR',
+      message: 'The move request got no response. Check your internet connection, then drag the card again.',
+    }),
+  )
+  const view = await createInstance(createContext(), host)
+  await view.handleEvent?.({
+    name: 'board-id',
+    type: 'input',
+    value: '5k8NLHLh',
+  })
+  await view.handleEvent?.({ name: 'board-connect', type: 'submit' })
+  await flush()
+
+  view.handleBoardDragStart('board-card:one')
+  view.handleBoardDrop('board-list:empty')
+  await flush()
+
+  const failedDom = JSON.stringify(await view.render())
+  expect(failedDom).toContain('TRELLO_NETWORK_ERROR')
+  expect(failedDom).toContain('The move request got no response.')
+  expect(failedDom).not.toContain('TRELLO_MOVE_FAILED')
+  expect(host.session.get('5k8NLHLh')?.board.cards[0]?.idList).toBe('todo')
+
+  view.handleBoardDragStart('board-card:one')
+  view.handleBoardDrop('board-list:empty')
+  await flush()
+
+  const retriedDom = JSON.stringify(await view.render())
+  expect(retriedDom).not.toContain('TRELLO_NETWORK_ERROR')
+  expect(host.moveCard).toHaveBeenCalledTimes(2)
+})
+
 test('keeps connected boards across layout changes without saving credentials', async () => {
   const host = createHost()
   const view = await createInstance(createContext(), host)

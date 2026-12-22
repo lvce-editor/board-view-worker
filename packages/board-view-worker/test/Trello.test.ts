@@ -506,6 +506,48 @@ test('reports when Trello needs renewed write permission', async () => {
   })
 })
 
+const serviceBlamePattern = /Trello is|backend|unavailable/u
+
+test('reports a move without an HTTP response as a network failure without blaming Trello or the backend', async () => {
+  const request = jest.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch'))
+  const client = createTrelloClient(configuration, request)
+  let error: unknown
+  try {
+    await client.moveCard('0123456789abcdef01234567', '89abcdef0123456701234567', new AbortController().signal)
+  } catch (error_) {
+    error = error_
+  }
+  expect(error).toMatchObject({ details: { code: 'TRELLO_NETWORK_ERROR' } })
+  const {
+    details: { message },
+  } = error as { details: { message: string } }
+  expect(message).toContain('internet connection')
+  expect(message).not.toMatch(serviceBlamePattern)
+})
+
+for (const status of [404, 429, 500, 503]) {
+  test(`shows the HTTP ${status} status when a move is rejected`, async () => {
+    const request = jest.fn<typeof fetch>().mockResolvedValue(new Response(null, { status }))
+    const client = createTrelloClient(configuration, request)
+    await expect(client.moveCard('0123456789abcdef01234567', '89abcdef0123456701234567', new AbortController().signal)).rejects.toMatchObject({
+      details: {
+        code: 'TRELLO_MOVE_FAILED',
+        message: `Trello returned HTTP ${status} for this move. Drag the card again to retry.`,
+      },
+    })
+  })
+}
+
+test('does not turn a caller abort into a network error', async () => {
+  const request = jest.fn<typeof fetch>().mockRejectedValue(new DOMException('The operation was aborted.', 'AbortError'))
+  const client = createTrelloClient(configuration, request)
+  const controller = new AbortController()
+  controller.abort()
+  await expect(client.moveCard('0123456789abcdef01234567', '89abcdef0123456701234567', controller.signal)).rejects.toMatchObject({
+    name: 'AbortError',
+  })
+})
+
 test('rejects malformed card or list IDs before making a request', async () => {
   const request = requestWith({})
   const client = createTrelloClient(configuration, request)
