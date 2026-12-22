@@ -92,8 +92,6 @@ jobs:
       - run: npm publish --access public --provenance
         # eslint-disable-next-line github-actions/working-directory
         working-directory: release/dist
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   finalize-release:
     needs: [create-prerelease, publish-github, publish-npm]
