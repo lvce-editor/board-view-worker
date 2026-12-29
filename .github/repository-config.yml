@@ -3,7 +3,7 @@ pages:
   build_type: workflow
 requiredStatusChecks:
   - pr (ubuntu-24.04)
-  - pr (macos-15)
+  - pr (macos-26)
   - pr (windows-2022)
 settings:
   description: 'Independent board view worker for LVCE Editor'
