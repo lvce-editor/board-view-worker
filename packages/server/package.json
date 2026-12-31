@@ -9,7 +9,7 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@lvce-editor/server": "0.129.19"
+    "@lvce-editor/server": "0.131.15"
   },
   "private": true
 }

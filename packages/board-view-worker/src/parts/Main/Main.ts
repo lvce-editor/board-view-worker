@@ -29,7 +29,7 @@ const showBoardLayout = async (): Promise<void> => {
 const activateMain = async (): Promise<void> => {
   await activateExtensionApi()
   registerView(view)
-  registerCommand({ execute: showBoardLayout, id: 'chat2.showBoardLayout' })
+  registerCommand({ execute: showBoardLayout, id: 'boards.showBoardLayout' })
   try {
     const href = await executeCommand('Layout.getHref')
     const url = typeof href === 'string' ? getUrl(href) : undefined

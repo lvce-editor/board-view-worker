@@ -540,9 +540,9 @@ export const testBoardSelection = async (browser: Browser, baseUrl: string): Pro
       localStorage.setItem(
         'settings',
         JSON.stringify({
-          'chat2.backendUrl': backendUrl,
+          'boards.backendUrl': backendUrl,
+          // Saved by a version which kept board settings in the chat namespace.
           'chat2.connectedBoardIds': ['22222222'],
-          'chat2.useMockBackend': false,
           'layout.backendUrl': backendUrl,
         }),
       )

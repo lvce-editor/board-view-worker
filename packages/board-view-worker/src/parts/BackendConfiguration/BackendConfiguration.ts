@@ -1,4 +1,5 @@
 import { executeCommand, getAccessToken, getPreference } from '@lvce-editor/api'
+import { readPreference } from '../BoardPreference/BoardPreference.ts'
 
 export interface BackendConfiguration {
   readonly accessToken: string
@@ -33,7 +34,7 @@ const read = async (operation: () => Promise<unknown>): Promise<unknown> => {
 
 export const resolveBackendConfiguration = async (host: BackendConfigurationHost = defaultHost): Promise<BackendConfiguration> => {
   const [configured, editor] = await Promise.all([
-    read(() => host.getPreference('chat2.backendUrl')),
+    read(() => readPreference(host.getPreference, 'backendUrl')),
     read(() => host.executeCommand('Layout.getBackendUrl')),
   ])
   const editorBaseUrl = getString(editor)

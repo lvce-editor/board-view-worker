@@ -11,6 +11,7 @@ import {
 import type { CardDetailAction, CardDetailFocus, CardDetailFrame, ConnectCardDetail, DispatchCardDetail } from '../CardDetail/CardDetailProtocol.ts'
 import type { Node } from '../VirtualDom/VirtualDom.ts'
 import type { CardDetails } from './CardDetails.ts'
+import { getPreferenceKey, readPreference } from '../BoardPreference/BoardPreference.ts'
 import { getBoardHash, getUrl, isBoardPath, parseBoardHash } from '../BoardUrl/BoardUrl.ts'
 import { connectCardDetail } from '../CardDetail/CardDetailWorker.ts'
 import { getWorkspaceTitle } from '../WorkspaceTitle/WorkspaceTitle.ts'
@@ -37,10 +38,7 @@ import {
 } from './Trello.ts'
 import { maxTrelloTextLength } from './TrelloLimits.ts'
 
-export const viewId = 'chat2.views.board'
-const connectionsPreference = 'chat2.connectedBoardIds'
-const connectionNamesPreference = 'chat2.connectedBoardNames'
-const optimisticImageUploadPreference = 'chat2.optimisticImageUpload'
+export const viewId = 'boards.views.board'
 const hostedBoardUrl = 'https://lvce-editor.github.io/board-view-worker/boards/'
 const hostedBoardPath = new URL(hostedBoardUrl).pathname
 const hostedHomePath = new URL('..', hostedBoardUrl).pathname
@@ -218,7 +216,7 @@ const getProviderAction = (name: string | undefined): 'trello' | 'providers' | u
 
 const readConnectedIds = async (read: BoardHost['read']): Promise<readonly string[]> => {
   try {
-    const saved = await read(connectionsPreference)
+    const saved = await readPreference(read, 'connectedBoardIds')
     if (Array.isArray(saved)) return saved.filter((id): id is string => typeof id === 'string' && boardIdPattern.test(id))
   } catch {
     // The connection form remains usable when settings cannot be read.
@@ -229,7 +227,7 @@ const readConnectedIds = async (read: BoardHost['read']): Promise<readonly strin
 const readConnectedNames = async (read: BoardHost['read'], ids: readonly string[]): Promise<Readonly<Record<string, string>>> => {
   const names: Record<string, string> = {}
   try {
-    const saved = await read(connectionNamesPreference)
+    const saved = await readPreference(read, 'connectedBoardNames')
     if (typeof saved === 'object' && saved !== null) {
       for (const [id, name] of Object.entries(saved)) {
         if (typeof name !== 'string' || !ids.includes(id) || !name.trim()) continue
@@ -290,8 +288,8 @@ export const createInstance = async (
     const write = async (previous: Readonly<Promise<boolean>>): Promise<boolean> => {
       await previous
       try {
-        if (ids) await host.write(connectionsPreference, ids)
-        await host.write(connectionNamesPreference, connectedNames)
+        if (ids) await host.write(getPreferenceKey('connectedBoardIds'), ids)
+        await host.write(getPreferenceKey('connectedBoardNames'), connectedNames)
         return true
       } catch {
         return false
@@ -1203,7 +1201,7 @@ export const createInstance = async (
         // Only an explicit false turns the placeholder off. A missing or
         // unreadable preference keeps the declared default.
         try {
-          const enabled = await host.read(optimisticImageUploadPreference)
+          const enabled = await readPreference(host.read, 'optimisticImageUpload')
           return enabled !== false
         } catch {
           return true
