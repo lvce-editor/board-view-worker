@@ -6,7 +6,7 @@ import './build.ts'
 import { root } from './root.ts'
 
 const extensionId = 'builtin.board-view'
-const ideCommand = { id: 'chat2.showIdeLayout', label: 'View: Open IDE Layout' }
+const ideCommand = { id: 'boards.showIdeLayout', label: 'View: Open IDE Layout' }
 
 interface BoardExtensionManifest {
   readonly activation?: readonly string[]
@@ -119,7 +119,7 @@ if (
 config.preloadWorkers = config.preloadWorkers.filter((worker: string) => worker !== 'statusBarWorker' && worker !== 'iconThemeWorker')
 config.initialLayout = {
   ...config.initialLayout,
-  sideBarView: 'chat2.views.board',
+  sideBarView: 'boards.views.board',
   sideBarVisible: true,
 }
 const startupFile = 'board-startup.js'
@@ -149,7 +149,7 @@ for (const route of ['boards', 'board']) {
   await writeFile(path.join(boardPath, 'index.html'), boardHtml)
 }
 
-// The editor's installed Board extension leaves this command to Chat.
+// The editor itself offers this command for the installed Boards extension.
 await buildStandaloneBoardWorker(join(staticExtensionDir, 'dist', 'boardWorkerMain.js'))
 const extensionManifestFile = join(staticExtensionDir, 'extension.json')
 const extensionManifest = await readJson<BoardExtensionManifest>(extensionManifestFile)

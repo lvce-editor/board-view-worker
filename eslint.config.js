@@ -28,22 +28,7 @@ export default defineConfig([
     },
   },
   {
-    files: [
-      'packages/extension/src/parts/AgentChatApi/AgentChatApi.ts',
-      'packages/extension/src/parts/ComputerUseToolHost/ComputerUseToolHost.ts',
-      'packages/extension/src/parts/MockChatApi/MockChatApi.ts',
-      'packages/node/src/computerUseClient.js',
-    ],
-    rules: {
-      'virtual-dom/no-object-attribute-values': 'off',
-    },
-  },
-  {
-    files: [
-      'packages/extension/src/parts/ChatFocusMode/ChatFocusMode.ts',
-      'packages/extension/src/parts/ChatView/CreateInstance.ts',
-      'packages/board-view-worker/src/parts/Main/Main.ts',
-    ],
+    files: ['packages/board-view-worker/src/parts/Main/Main.ts'],
     rules: {
       'virtual-dom/prefer-state-destructuring': 'off',
     },

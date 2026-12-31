@@ -16,7 +16,12 @@
   "permissions": ["clipboard.write"],
   "categories": ["Other"],
   "configuration": {
-    "chat2.connectedBoardIds": {
+    "boards.backendUrl": {
+      "type": "string",
+      "default": "",
+      "description": "Backend URL for boards. Empty uses the backend of the editor."
+    },
+    "boards.connectedBoardIds": {
       "type": "array",
       "items": {
         "type": "string"
@@ -24,7 +29,7 @@
       "default": [],
       "description": "Remembered Trello board IDs. API keys and tokens are never stored here."
     },
-    "chat2.connectedBoardNames": {
+    "boards.connectedBoardNames": {
       "type": "object",
       "additionalProperties": {
         "type": "string"
@@ -32,13 +37,13 @@
       "default": {},
       "description": "Last known names of remembered Trello boards."
     },
-    "chat2.optimisticImageUpload": {
+    "boards.optimisticImageUpload": {
       "type": "boolean",
       "default": true,
       "description": "Insert a placeholder as soon as an image is pasted into a card description or comment, and replace it with the image link when the upload finishes."
     }
   },
-  "activation": ["onCommand:chat2.showBoardLayout", "onView:chat2.views.board"],
+  "activation": ["onCommand:boards.showBoardLayout", "onView:boards.views.board"],
   "rpc": [
     {
       "contentSecurityPolicy": ["default-src 'none'", "script-src 'self'"],
@@ -57,7 +62,7 @@
   ],
   "commands": [
     {
-      "id": "chat2.showBoardLayout",
+      "id": "boards.showBoardLayout",
       "label": "View: Open Board Layout"
     }
   ],
@@ -65,7 +70,7 @@
     {
       "css": "media/board.css",
       "displayName": "Boards",
-      "id": "chat2.views.board",
+      "id": "boards.views.board",
       "title": "Boards",
       "icon": "media/board.svg",
       "kind": "virtualDom",

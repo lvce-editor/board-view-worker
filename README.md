@@ -15,9 +15,9 @@ The browser suite lives in `packages/e2e` and covers both board routes, reload, 
 
 ## Compatibility and integration
 
-The extension is `builtin.board-view`. The entry point is `dist/boardWorkerMain.js`. The stable `chat2.views.board`, `chat2.showBoardLayout` and `chat2.connectedBoardIds` identifiers preserve existing editor commands and saved connections. Board backend configuration reads `Layout.getBackendUrl`, with `chat2.backendUrl` retained as a compatibility override. Tokens come from LVCE's authentication API and are never persisted in board settings or component state. Session data belongs to this isolated worker and survives view disposal.
+The extension is `builtin.board-view`. The entry point is `dist/boardWorkerMain.js`. Its command, view and settings use the `boards.` prefix. Earlier versions used `chat2.`, so the old `connectedBoardIds`, `connectedBoardNames`, `optimisticImageUpload` and `backendUrl` settings are read while the new one has no value, and never written. The backend is `boards.backendUrl` when set, otherwise `Layout.getBackendUrl`. Tokens come from LVCE's authentication API and are never persisted in board settings or component state. Session data belongs to this isolated worker and survives view disposal.
 
-`npm run build` produces a self-contained npm package in `dist/` and an installable `extension.tar.br` for the editor's built-in extension downloader. No runtime dependency on chat is required. The editor installs chat separately for transitions to AI-native chat and IDE layouts.
+`npm run build` produces a self-contained npm package in `dist/` and an installable `extension.tar.br` for the editor's built-in extension downloader. No runtime dependency on chat is required. Opening boards does not start the chat extension, and leaving them for the IDE layout is handled by the editor.
 
 ## Releases
 

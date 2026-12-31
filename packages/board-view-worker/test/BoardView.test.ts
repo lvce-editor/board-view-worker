@@ -94,7 +94,7 @@ const createContext = (): ViewContext => ({
   requestRerender: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
   showContextMenu: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
   uid: 1,
-  viewId: 'chat2.views.board',
+  viewId: 'boards.views.board',
 })
 const activeCardOne = /"id":"BoardCardActive","name":"board-card:one"/u
 const flush = async (): Promise<void> => {
@@ -243,8 +243,8 @@ test('shows setup, renders empty lists and saves only board IDs', async () => {
   expect(dom).toContain('List actions for Empty')
   expect(dom).toContain('"title":"List actions"')
   expect(host.execute).toHaveBeenCalledWith('WindowTitle.set', 'Work')
-  expect(host.write).toHaveBeenCalledWith('chat2.connectedBoardIds', ['5k8NLHLh'])
-  expect(host.write).toHaveBeenCalledWith('chat2.connectedBoardNames', {
+  expect(host.write).toHaveBeenCalledWith('boards.connectedBoardIds', ['5k8NLHLh'])
+  expect(host.write).toHaveBeenCalledWith('boards.connectedBoardNames', {
     '5k8NLHLh': 'Work',
   })
   await view.handleEvent?.({ name: 'board-change', type: 'click' })
@@ -357,7 +357,7 @@ test('matches remembered short IDs with board summaries after reload', async () 
   expect(beforeOpen).toContain('Lvce Editor')
   expect(beforeOpen).toContain('linear-gradient(135deg, #a82be0, #ff58b0)')
   expect(beforeOpen).not.toContain('Remembered boards')
-  expect(host.write).toHaveBeenCalledWith('chat2.connectedBoardNames', {
+  expect(host.write).toHaveBeenCalledWith('boards.connectedBoardNames', {
     '5k8NLHLh': 'Lvce Editor',
     [fullId]: 'Lvce Editor',
   })
@@ -496,8 +496,8 @@ test('stale completion and disposed requests cannot replace current state', asyn
   expect(JSON.stringify(await view.render())).toContain('Current')
   expect(JSON.stringify(await view.render())).not.toContain('Stale')
   expect(jest.mocked(host.write).mock.calls).toStrictEqual([
-    ['chat2.connectedBoardIds', ['22222222']],
-    ['chat2.connectedBoardNames', { '22222222': 'Current' }],
+    ['boards.connectedBoardIds', ['22222222']],
+    ['boards.connectedBoardNames', { '22222222': 'Current' }],
   ])
   expect(jest.mocked(host.load).mock.calls[0]?.[1].aborted).toBe(true)
   const pending = Promise.withResolvers<TrelloBoard>()
@@ -558,8 +558,8 @@ test('restores remembered IDs, never credentials, and disconnects', async () => 
   await view.handleEvent?.({ name: 'board-connect', type: 'submit' })
   await flush()
   await view.handleEvent?.({ name: 'board-disconnect', type: 'click' })
-  expect(host.write).toHaveBeenCalledWith('chat2.connectedBoardIds', [])
-  expect(host.write).toHaveBeenLastCalledWith('chat2.connectedBoardNames', {})
+  expect(host.write).toHaveBeenCalledWith('boards.connectedBoardIds', [])
+  expect(host.write).toHaveBeenLastCalledWith('boards.connectedBoardNames', {})
   expect(JSON.stringify(await view.render())).toContain('Connect Trello')
 })
 
@@ -919,8 +919,8 @@ test('keeps connected boards across layout changes without saving credentials', 
   await flush()
   expect(host.load).toHaveBeenLastCalledWith('5k8NLHLh', expect.anything())
   await restored.handleEvent?.({ name: 'board-disconnect', type: 'click' })
-  expect(host.write).toHaveBeenCalledWith('chat2.connectedBoardIds', [])
-  expect(host.write).toHaveBeenLastCalledWith('chat2.connectedBoardNames', {})
+  expect(host.write).toHaveBeenCalledWith('boards.connectedBoardIds', [])
+  expect(host.write).toHaveBeenLastCalledWith('boards.connectedBoardNames', {})
   expect(host.session.get('5k8NLHLh')).toBeUndefined()
 })
 
@@ -1041,7 +1041,7 @@ test('opens remembered boards after reload without requesting Trello credentials
 test('shows saved names for remembered boards when Trello is disconnected', async () => {
   const host = createHost()
   jest.mocked(host.read).mockImplementation(async (key) =>
-    key === 'chat2.connectedBoardIds'
+    key === 'boards.connectedBoardIds'
       ? ['5k8NLHLh', '22222222']
       : {
           '22222222': null,
@@ -2044,7 +2044,7 @@ test('restores the description caret once after inserting a pasted image', async
 
 test('the card detail host reads the optimistic image upload preference', async () => {
   const host = createHost()
-  jest.mocked(host.read).mockImplementation(async (key) => (key === 'chat2.optimisticImageUpload' ? false : []))
+  jest.mocked(host.read).mockImplementation(async (key) => (key === 'boards.optimisticImageUpload' ? false : []))
   const detailHosts: CardDetailHost[] = []
   const view = await createBoardInstance(createContext(), host, (cardDetailHost) => {
     detailHosts.push(cardDetailHost)
