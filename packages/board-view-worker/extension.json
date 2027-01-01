@@ -1,7 +1,7 @@
 {
   "id": "builtin.board-view",
   "name": "Boards",
-  "icon": "media/board.svg",
+  "icon": "media/icon.svg",
   "workerName": "Board View Worker",
   "description": "Independent boards for LVCE Editor",
   "repository": "https://github.com/lvce-editor/board-view-worker",
