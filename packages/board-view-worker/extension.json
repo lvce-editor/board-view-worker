@@ -74,6 +74,7 @@
       "title": "Boards",
       "icon": "media/board.svg",
       "kind": "virtualDom",
+      "placement": "customLayout",
       "showSideBarHeader": false
     }
   ]
